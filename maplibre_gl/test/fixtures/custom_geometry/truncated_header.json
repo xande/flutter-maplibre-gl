@@ -1,0 +1,4 @@
+{
+  "reject": 1,
+  "why": "The header ends before featureCount."
+}

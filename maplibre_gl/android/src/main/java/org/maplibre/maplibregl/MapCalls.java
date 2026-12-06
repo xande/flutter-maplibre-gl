@@ -185,6 +185,20 @@ public interface MapCalls {
 
   void styleRemoveSource(String sourceId, MethodChannel.Result result);
 
+  /**
+   * Adds the custom geometry source {@code sourceId}. Without a loaded style it answers once the
+   * next style has loaded and holds the source.
+   */
+  void sourceAddCustomGeometry(
+      String sourceId, PgCustomGeometrySourceOptions options, MethodChannel.Result result);
+
+  /** Makes the custom geometry source ask again for its tiles in {@code bounds}, or every tile. */
+  void sourceInvalidateCustomGeometry(
+      String sourceId, @Nullable PgLatLngBounds bounds, MethodChannel.Result result);
+
+  /** How many zoom levels below the view the map also loads. */
+  void mapSetPrefetchZoomDelta(long delta, MethodChannel.Result result);
+
   void styleAddImageSource(
       String imageSourceId,
       byte[] bytes,

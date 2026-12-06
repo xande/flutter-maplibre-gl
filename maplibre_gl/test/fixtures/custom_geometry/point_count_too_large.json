@@ -1,0 +1,4 @@
+{
+  "reject": 2,
+  "why": "pointCount 2147483647 cannot fit in the bytes left."
+}

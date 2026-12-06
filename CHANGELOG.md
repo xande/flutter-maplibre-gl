@@ -3,6 +3,11 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## Unreleased
+
+### Added
+* **Android, iOS**: `addCustomGeometrySource` adds a source whose tiles the app answers from Dart, one tile at a time, packed in the binary format of [`doc/custom-geometry-reply.md`](maplibre_gl/doc/custom-geometry-reply.md). Each tile request waits for its answer for a set time at most; a late, failed or malformed answer gives an empty tile and an `onTileError` call. `invalidateCustomGeometrySource` asks for tiles again, and `setPrefetchZoomDelta` sets how many zoom levels below the view the map also loads.
+
 ## [0.28.0](https://github.com/maplibre/flutter-maplibre-gl/compare/v0.27.1...v0.28.0)
 
 ### Highlights

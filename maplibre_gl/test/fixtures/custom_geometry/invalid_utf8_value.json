@@ -1,0 +1,4 @@
+{
+  "reject": 3,
+  "why": "The string value bytes C3 28 are not UTF-8."
+}

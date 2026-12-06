@@ -30,3 +30,4 @@ part 'src/style_properties.dart';
 part 'src/location_engine_properties.dart';
 part 'src/geojson_check.dart';
 part 'src/source_json.dart';
+part 'src/custom_geometry_source.dart';

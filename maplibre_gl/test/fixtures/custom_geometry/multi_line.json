@@ -1,0 +1,41 @@
+{
+  "features": [
+    {
+      "geometry": {
+        "type": "MultiLineString",
+        "coordinates": [
+          [
+            [
+              10.0,
+              50.0
+            ],
+            [
+              10.5,
+              50.5
+            ]
+          ],
+          [
+            [
+              10.0,
+              50.0
+            ],
+            [
+              10.5,
+              50.25
+            ],
+            [
+              11.0,
+              50.0
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "visible": {
+          "type": "bool",
+          "value": false
+        }
+      }
+    }
+  ]
+}

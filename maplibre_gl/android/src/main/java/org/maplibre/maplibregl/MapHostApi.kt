@@ -313,6 +313,27 @@ internal class MapHostApi(private val map: MapCalls) : MapLibreMapHostApi {
         callback: (Result<Unit>) -> Unit,
     ) = addSource(sourceId, callback) { map.sourceAddGeoJson(sourceId, geojson, it) }
 
+    override fun sourceAddCustomGeometry(
+        sourceId: String,
+        options: PgCustomGeometrySourceOptions,
+        callback: (Result<Unit>) -> Unit,
+    ) = addSource(sourceId, callback) { map.sourceAddCustomGeometry(sourceId, options, it) }
+
+    override fun sourceInvalidateCustomGeometry(
+        sourceId: String,
+        bounds: PgLatLngBounds?,
+        callback: (Result<Unit>) -> Unit,
+    ) = unit(callback) { map.sourceInvalidateCustomGeometry(sourceId, bounds, it) }
+
+    override fun mapSetPrefetchZoomDelta(delta: Long, callback: (Result<Unit>) -> Unit) =
+        unit(callback) {
+            if (delta in 0..Int.MAX_VALUE) {
+                map.mapSetPrefetchZoomDelta(delta, it)
+            } else {
+                it.error("INVALID_ARGUMENT", "delta must be 0 or more and fit in an int (got $delta)", null)
+            }
+        }
+
     override fun sourceSetGeoJson(
         sourceId: String,
         geojson: String,

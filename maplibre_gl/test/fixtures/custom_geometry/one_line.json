@@ -1,0 +1,25 @@
+{
+  "features": [
+    {
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            10.0,
+            50.0
+          ],
+          [
+            10.5,
+            50.5
+          ]
+        ]
+      },
+      "properties": {
+        "name": {
+          "type": "string",
+          "value": "path"
+        }
+      }
+    }
+  ]
+}

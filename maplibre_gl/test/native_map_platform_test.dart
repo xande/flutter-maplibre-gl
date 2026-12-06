@@ -3261,6 +3261,359 @@ void main() {
     });
   });
 
+  group('custom geometry sources', () {
+    setUp(init);
+
+    /// What native gets back when it asks for tile [z]/[x]/[y] of [sourceId]:
+    /// `[bytes]` for an answer, `[code, message, details]` for a failure.
+    Future<List<Object?>> askTile(String sourceId, int z, int x, int y) async {
+      final reply = await sendFromNative('customGeometrySourceTile', [
+        sourceId,
+        z,
+        x,
+        y,
+      ]);
+      return MapLibreMapFlutterApi.pigeonChannelCodec.decodeMessage(reply)!
+          as List<Object?>;
+    }
+
+    Future<void> reportError(PgCustomGeometryTileError error) =>
+        sendFromNative('customGeometrySourceOnTileError', [error]);
+
+    final bytes = Uint8List.fromList([0x4D, 0x4C, 0x43, 0x47, 1, 0, 0, 0, 0]);
+
+    test('the add sends the options', () async {
+      await platform.addCustomGeometrySource(
+        'shapes',
+        (_) async => null,
+        options: CustomGeometrySourceOptions(
+          minZoom: 3,
+          maxZoom: 12,
+          buffer: 64,
+          tolerance: 0.5,
+          clip: true,
+          wrap: true,
+          prefetchZoomDelta: 2,
+          replyTimeout: const Duration(milliseconds: 1500),
+        ),
+      );
+
+      expect(api.calls, [
+        [
+          'sourceAddCustomGeometry',
+          'shapes',
+          PgCustomGeometrySourceOptions(
+            minZoom: 3,
+            maxZoom: 12,
+            buffer: 64,
+            tolerance: 0.5,
+            clip: true,
+            wrap: true,
+            replyTimeoutMs: 1500,
+            prefetchZoomDelta: 2,
+          ),
+        ],
+      ]);
+    });
+
+    test(
+      'a tile request reaches the answerer and carries its bytes back',
+      () async {
+        final asked = <CustomGeometryTile>[];
+        await platform.addCustomGeometrySource('shapes', (tile) async {
+          asked.add(tile);
+          return bytes;
+        }, options: CustomGeometrySourceOptions());
+
+        final reply = await askTile('shapes', 14, 8714, 5686);
+
+        expect(asked, [const CustomGeometryTile(14, 8714, 5686)]);
+        expect(reply, [bytes]);
+      },
+    );
+
+    test(
+      'a request native makes before the add answers finds the answerer',
+      () async {
+        final added = Completer<void>();
+        api.onAdd = () => added.future;
+        final add = platform.addCustomGeometrySource(
+          'shapes',
+          (_) async => bytes,
+          options: CustomGeometrySourceOptions(),
+        );
+        await pumpEventQueue();
+
+        expect(await askTile('shapes', 0, 0, 0), [bytes]);
+        added.complete();
+        await add;
+      },
+    );
+
+    test('a remove reaches native while the add waits for a style', () async {
+      // Native holds an add made before a style loads, and a remove of the
+      // same source ends it with SOURCE_REMOVED.
+      final styleLoaded = Completer<void>();
+      api.onAdd = () => styleLoaded.future;
+      api.errors['styleGetSourceIds'] = PlatformException(
+        code: 'STYLE_NOT_READY',
+      );
+      final add = platform.addCustomGeometrySource(
+        'shapes',
+        (_) async => bytes,
+        options: CustomGeometrySourceOptions(),
+      );
+      final addFailed = expectLater(add, throwsA(isA<PlatformException>()));
+
+      await platform.removeSource('shapes');
+      await platform.invalidateCustomGeometrySource('shapes');
+
+      expect(api.calls.map((call) => call.first), [
+        'sourceAddCustomGeometry',
+        'styleRemoveSource',
+        'styleGetSourceIds',
+        'sourceInvalidateCustomGeometry',
+      ]);
+      api.errors['sourceAddCustomGeometry'] = PlatformException(
+        code: 'SOURCE_REMOVED',
+      );
+      styleLoaded.complete();
+      await addFailed;
+      expect(await askTile('shapes', 0, 0, 0), [null]);
+    });
+
+    test('a null answer goes back as null', () async {
+      await platform.addCustomGeometrySource(
+        'shapes',
+        (_) async => null,
+        options: CustomGeometrySourceOptions(),
+      );
+
+      expect(await askTile('shapes', 0, 0, 0), [null]);
+    });
+
+    test('an answer that fails goes back as an error', () async {
+      await platform.addCustomGeometrySource(
+        'shapes',
+        (_) async => throw StateError('no data'),
+        options: CustomGeometrySourceOptions(),
+      );
+
+      final reply = await askTile('shapes', 0, 0, 0);
+
+      expect(reply, hasLength(3));
+      expect(reply[1], contains('no data'));
+    });
+
+    test('a source with no answerer gets null', () async {
+      expect(await askTile('unknown', 0, 0, 0), [null]);
+    });
+
+    test('a failed add leaves no answerer', () async {
+      api.errors['sourceAddCustomGeometry'] = PlatformException(
+        code: 'SOURCE_ALREADY_EXISTS',
+      );
+      var asked = 0;
+
+      await expectLater(
+        platform.addCustomGeometrySource('shapes', (_) async {
+          asked++;
+          return bytes;
+        }, options: CustomGeometrySourceOptions()),
+        throwsA(isA<PlatformException>()),
+      );
+
+      expect(await askTile('shapes', 0, 0, 0), [null]);
+      expect(asked, 0);
+    });
+
+    test('a failed second add keeps the first answerer', () async {
+      await platform.addCustomGeometrySource(
+        'shapes',
+        (_) async => bytes,
+        options: CustomGeometrySourceOptions(),
+      );
+      api.errors['sourceAddCustomGeometry'] = PlatformException(
+        code: 'SOURCE_ALREADY_EXISTS',
+      );
+
+      await expectLater(
+        platform.addCustomGeometrySource(
+          'shapes',
+          (_) async => null,
+          options: CustomGeometrySourceOptions(),
+        ),
+        throwsA(isA<PlatformException>()),
+      );
+
+      expect(await askTile('shapes', 0, 0, 0), [bytes]);
+    });
+
+    test('removing the source drops its answerer', () async {
+      await platform.addCustomGeometrySource(
+        'shapes',
+        (_) async => bytes,
+        options: CustomGeometrySourceOptions(),
+      );
+      api.replies['styleGetSourceIds'] = <String>[];
+
+      await platform.removeSource('shapes');
+
+      expect(await askTile('shapes', 0, 0, 0), [null]);
+    });
+
+    test('a source a layer still uses keeps its answerer', () async {
+      await platform.addCustomGeometrySource(
+        'shapes',
+        (_) async => bytes,
+        options: CustomGeometrySourceOptions(),
+      );
+      api.replies['styleGetSourceIds'] = <String>['shapes'];
+
+      await platform.removeSource('shapes');
+
+      expect(await askTile('shapes', 0, 0, 0), [bytes]);
+    });
+
+    test('a remove with no style drops the answerer', () async {
+      await platform.addCustomGeometrySource(
+        'shapes',
+        (_) async => bytes,
+        options: CustomGeometrySourceOptions(),
+      );
+      api.errors['styleGetSourceIds'] = PlatformException(
+        code: 'STYLE_NOT_READY',
+      );
+
+      await platform.removeSource('shapes');
+
+      expect(await askTile('shapes', 0, 0, 0), [null]);
+    });
+
+    test("a tile error reaches the source's listener", () async {
+      final errors = <CustomGeometryTileError>[];
+      await platform.addCustomGeometrySource(
+        'shapes',
+        (_) async => null,
+        options: CustomGeometrySourceOptions(),
+        onTileError: errors.add,
+      );
+
+      for (final kind in PgCustomGeometryTileErrorKind.values) {
+        await reportError(
+          PgCustomGeometryTileError(
+            sourceId: 'shapes',
+            z: 5,
+            x: 6,
+            y: 7,
+            kind: kind,
+            message: 'rule 5: a ring is not closed',
+          ),
+        );
+      }
+
+      expect(errors.map((e) => e.kind), CustomGeometryTileErrorKind.values);
+      expect(errors.first.sourceId, 'shapes');
+      expect(errors.first.tile, const CustomGeometryTile(5, 6, 7));
+      expect(errors.first.message, 'rule 5: a ring is not closed');
+    });
+
+    test('a tile error of a source with no listener is dropped', () async {
+      await platform.addCustomGeometrySource(
+        'shapes',
+        (_) async => null,
+        options: CustomGeometrySourceOptions(),
+      );
+
+      await reportError(
+        PgCustomGeometryTileError(
+          sourceId: 'other',
+          z: 0,
+          x: 0,
+          y: 0,
+          kind: PgCustomGeometryTileErrorKind.timeout,
+          message: 'late',
+        ),
+      );
+    });
+
+    test('invalidate sends the bounds, or null for every tile', () async {
+      await platform.invalidateCustomGeometrySource(
+        'shapes',
+        bounds: LatLngBounds(
+          southwest: const LatLng(1, 2),
+          northeast: const LatLng(3, 4),
+        ),
+      );
+      await platform.invalidateCustomGeometrySource('shapes');
+
+      expect(api.calls, [
+        [
+          'sourceInvalidateCustomGeometry',
+          'shapes',
+          PgLatLngBounds(
+            southwest: PgLatLng(latitude: 1, longitude: 2),
+            northeast: PgLatLng(latitude: 3, longitude: 4),
+          ),
+        ],
+        ['sourceInvalidateCustomGeometry', 'shapes', null],
+      ]);
+    });
+
+    test(
+      'setPrefetchZoomDelta sends the delta and refuses a negative one',
+      () async {
+        await platform.setPrefetchZoomDelta(4);
+
+        expect(() => platform.setPrefetchZoomDelta(-1), throwsRangeError);
+        expect(api.calls, [
+          ['mapSetPrefetchZoomDelta', 4],
+        ]);
+      },
+    );
+  });
+
+  group('custom geometry source options', () {
+    test("take MapLibre's defaults", () {
+      final options = CustomGeometrySourceOptions();
+
+      expect(options.minZoom, 0);
+      expect(options.maxZoom, 18);
+      expect(options.buffer, 128);
+      expect(options.tolerance, 0.375);
+      expect(options.clip, isFalse);
+      expect(options.wrap, isFalse);
+      expect(options.prefetchZoomDelta, isNull);
+      expect(options.replyTimeout, const Duration(seconds: 5));
+    });
+
+    test('refuse what MapLibre cannot take', () {
+      expect(() => CustomGeometrySourceOptions(minZoom: -1), throwsRangeError);
+      expect(() => CustomGeometrySourceOptions(minZoom: 26), throwsRangeError);
+      expect(
+        () => CustomGeometrySourceOptions(minZoom: 5, maxZoom: 4),
+        throwsRangeError,
+      );
+      expect(() => CustomGeometrySourceOptions(buffer: 513), throwsRangeError);
+      expect(
+        () => CustomGeometrySourceOptions(tolerance: double.nan),
+        throwsArgumentError,
+      );
+      expect(
+        () => CustomGeometrySourceOptions(tolerance: -0.1),
+        throwsArgumentError,
+      );
+      expect(
+        () => CustomGeometrySourceOptions(prefetchZoomDelta: 256),
+        throwsRangeError,
+      );
+      expect(
+        () => CustomGeometrySourceOptions(replyTimeout: Duration.zero),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('web only', () {
     setUp(init);
 
@@ -4435,6 +4788,30 @@ class _FakeMapHostApi extends MapLibreMapHostApi {
 
   @override
   Future<void> styleSetStyle(String style) => _call('styleSetStyle', [style]);
+
+  @override
+  Future<void> sourceAddCustomGeometry(
+    String sourceId,
+    PgCustomGeometrySourceOptions options,
+  ) async {
+    calls.add(['sourceAddCustomGeometry', sourceId, options]);
+    await onAdd?.call();
+    final error = errors['sourceAddCustomGeometry'];
+    if (error != null) throw error;
+  }
+
+  /// Runs while sourceAddCustomGeometry is pending, before it answers.
+  Future<void> Function()? onAdd;
+
+  @override
+  Future<void> sourceInvalidateCustomGeometry(
+    String sourceId,
+    PgLatLngBounds? bounds,
+  ) => _call('sourceInvalidateCustomGeometry', [sourceId, bounds]);
+
+  @override
+  Future<void> mapSetPrefetchZoomDelta(int delta) =>
+      _call('mapSetPrefetchZoomDelta', [delta]);
 }
 
 /// A platform a package installed through [MapLibrePlatform.createInstance].

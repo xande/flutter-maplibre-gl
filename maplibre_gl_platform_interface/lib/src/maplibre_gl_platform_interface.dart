@@ -354,6 +354,38 @@ abstract class MapLibrePlatform {
 
   Future<void> removeSource(String sourceId);
 
+  /// Adds a source whose tiles MapLibre asks of [answer], one tile at a time.
+  /// See `MapLibreMapController.addCustomGeometrySource`.
+  ///
+  /// Android and iOS only; the other platforms throw [UnsupportedError].
+  Future<void> addCustomGeometrySource(
+    String sourceId,
+    CustomGeometryTileAnswer answer, {
+    required CustomGeometrySourceOptions options,
+    void Function(CustomGeometryTileError error)? onTileError,
+  }) => throw UnsupportedError(
+    'Custom geometry sources are not supported on this platform.',
+  );
+
+  /// Makes the custom geometry source [sourceId] ask again for its tiles
+  /// within [bounds], or for every tile when [bounds] is null.
+  ///
+  /// Android and iOS only; the other platforms throw [UnsupportedError].
+  Future<void> invalidateCustomGeometrySource(
+    String sourceId, {
+    LatLngBounds? bounds,
+  }) => throw UnsupportedError(
+    'Custom geometry sources are not supported on this platform.',
+  );
+
+  /// Sets how many zoom levels below the view the map also loads, for every
+  /// source. iOS has only an on or off switch: 0 turns it off and any other
+  /// value on.
+  ///
+  /// Android and iOS only; the other platforms throw [UnsupportedError].
+  Future<void> setPrefetchZoomDelta(int delta) =>
+      throw UnsupportedError('setPrefetchZoomDelta is not supported here.');
+
   Future<void> addSymbolLayer(
     String sourceId,
     String layerId,

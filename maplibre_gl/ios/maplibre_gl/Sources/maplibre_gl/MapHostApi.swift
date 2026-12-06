@@ -570,6 +570,30 @@ final class MapHostApi: MapLibreMapHostApi {
         run(voidResult(completion)) { $0.styleRemoveSource(sourceId: sourceId, result: $1) }
     }
 
+    func sourceAddCustomGeometry(
+        sourceId: String,
+        options: PgCustomGeometrySourceOptions,
+        completion: @escaping (Result<Void, Error>) -> Void
+    ) {
+        run(voidResult(completion)) {
+            $0.sourceAddCustomGeometry(sourceId: sourceId, options: options, result: $1)
+        }
+    }
+
+    func sourceInvalidateCustomGeometry(
+        sourceId: String,
+        bounds: PgLatLngBounds?,
+        completion: @escaping (Result<Void, Error>) -> Void
+    ) {
+        run(voidResult(completion)) {
+            $0.sourceInvalidateCustomGeometry(sourceId: sourceId, bounds: bounds, result: $1)
+        }
+    }
+
+    func mapSetPrefetchZoomDelta(delta: Int64, completion: @escaping (Result<Void, Error>) -> Void) {
+        run(voidResult(completion)) { $0.mapSetPrefetchZoomDelta(delta: delta, result: $1) }
+    }
+
     func styleAddLayer(
         imageLayerId: String,
         imageSourceId: String,

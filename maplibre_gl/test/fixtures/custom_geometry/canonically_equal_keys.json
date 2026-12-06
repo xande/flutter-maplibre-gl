@@ -1,0 +1,4 @@
+{
+  "reject": 3,
+  "why": "The keys U+00E9 and U+0065 U+0301 are the same text in two spellings."
+}

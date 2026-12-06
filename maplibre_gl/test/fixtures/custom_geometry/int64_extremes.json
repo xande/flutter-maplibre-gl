@@ -1,0 +1,55 @@
+{
+  "features": [
+    {
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              10.0,
+              50.0
+            ],
+            [
+              11.0,
+              50.0
+            ],
+            [
+              11.0,
+              51.0
+            ],
+            [
+              10.0,
+              51.0
+            ],
+            [
+              10.0,
+              50.0
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "min": {
+          "type": "int",
+          "value": "-9223372036854775808"
+        },
+        "max": {
+          "type": "int",
+          "value": "9223372036854775807"
+        },
+        "tiny": {
+          "type": "double",
+          "value": 5e-324
+        },
+        "negzero": {
+          "type": "double",
+          "value": -0.0
+        },
+        "empty": {
+          "type": "string",
+          "value": ""
+        }
+      }
+    }
+  ]
+}

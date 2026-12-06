@@ -928,6 +928,25 @@ abstract class MapLibreMapHostApi {
   @asyncCallback
   void styleRemoveSource(String sourceId);
 
+  /// Adds the custom geometry source [sourceId], whose tiles native asks of
+  /// Dart through [MapLibreMapFlutterApi.customGeometrySourceTile]. Without
+  /// a style the add waits for the next style load and answers then.
+  @asyncCallback
+  void sourceAddCustomGeometry(
+    String sourceId,
+    PgCustomGeometrySourceOptions options,
+  );
+
+  /// Makes the custom geometry source [sourceId] ask again for its tiles
+  /// within [bounds], or for every tile when [bounds] is null.
+  @asyncCallback
+  void sourceInvalidateCustomGeometry(String sourceId, PgLatLngBounds? bounds);
+
+  /// Sets how many zoom levels below the view the map also loads. iOS has
+  /// only an on or off switch: 0 turns it off and any other value on.
+  @asyncCallback
+  void mapSetPrefetchZoomDelta(int delta);
+
   /// Adds a raster layer [imageLayerId] that draws the source
   /// [imageSourceId], on top of the others.
   @asyncCallback
@@ -1239,6 +1258,66 @@ abstract class MapLibreMapHostApi {
   void styleSetStyle(String style);
 }
 
+/// The options of a custom geometry source, as MapLibre takes them.
+class PgCustomGeometrySourceOptions {
+  PgCustomGeometrySourceOptions({
+    required this.minZoom,
+    required this.maxZoom,
+    required this.buffer,
+    required this.tolerance,
+    required this.clip,
+    required this.wrap,
+    required this.replyTimeoutMs,
+    this.prefetchZoomDelta,
+  });
+
+  /// The lowest and highest zoom levels the source asks for tiles at.
+  int minZoom;
+  int maxZoom;
+
+  /// The buffer on each side of a tile, in pixels of a 512-pixel tile.
+  int buffer;
+
+  /// Douglas-Peucker simplification tolerance, in tile pixels.
+  double tolerance;
+
+  /// Whether MapLibre clips the features to the tile and its buffer.
+  bool clip;
+
+  /// Whether MapLibre wraps the features across the antimeridian.
+  bool wrap;
+
+  /// How long a tile request waits for Dart's reply, in milliseconds.
+  int replyTimeoutMs;
+
+  /// Android only: how many zoom levels below the view this source also
+  /// loads. Null keeps the map's setting.
+  int? prefetchZoomDelta;
+}
+
+/// Why a custom geometry source drew a tile empty.
+enum PgCustomGeometryTileErrorKind { timeout, replyError, malformedReply }
+
+/// A tile of a custom geometry source that was drawn empty because Dart's
+/// reply was late, failed or broke the reply format.
+class PgCustomGeometryTileError {
+  PgCustomGeometryTileError({
+    required this.sourceId,
+    required this.z,
+    required this.x,
+    required this.y,
+    required this.kind,
+    required this.message,
+  });
+
+  String sourceId;
+  int z;
+  int x;
+  int y;
+  PgCustomGeometryTileErrorKind kind;
+  String message;
+}
+
 /// The events of one map, from native to Dart, on channels told apart by the
 /// same suffix as [MapLibreMapHostApi].
 @FlutterApi()
@@ -1297,4 +1376,14 @@ abstract class MapLibreMapFlutterApi {
     PgUserLocation userLocation,
     PgUserHeading? heading,
   );
+
+  /// The packed features of tile [z]/[x]/[y] of the custom geometry source
+  /// [sourceId], in the format of `doc/custom-geometry-reply.md`, or null
+  /// for a tile with no features.
+  @asyncCallback
+  Uint8List? customGeometrySourceTile(String sourceId, int z, int x, int y);
+
+  /// A tile of a custom geometry source was drawn empty.
+  @asyncCallback
+  void customGeometrySourceOnTileError(PgCustomGeometryTileError error);
 }

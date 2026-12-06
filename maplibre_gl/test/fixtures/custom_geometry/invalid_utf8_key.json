@@ -1,0 +1,4 @@
+{
+  "reject": 3,
+  "why": "The key bytes FF FE are not UTF-8."
+}

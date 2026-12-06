@@ -148,6 +148,9 @@ enum PgLocationPriority { highAccuracy, balanced, lowPower, noPower }
 /// app through [MapLibreMapHostApi.locationComponentSetManualLocation].
 enum PgLocationSource { platform, manual }
 
+/// Why a custom geometry source drew a tile empty.
+enum PgCustomGeometryTileErrorKind { timeout, replyError, malformedReply }
+
 /// One event of an offline region download, sent for the download started
 /// with the same `downloadId`.
 class PgOfflineDownloadEvent {
@@ -2151,6 +2154,183 @@ class PgFeatureDrag {
   }
 }
 
+/// The options of a custom geometry source, as MapLibre takes them.
+class PgCustomGeometrySourceOptions {
+  PgCustomGeometrySourceOptions({
+    required this.minZoom,
+    required this.maxZoom,
+    required this.buffer,
+    required this.tolerance,
+    required this.clip,
+    required this.wrap,
+    required this.replyTimeoutMs,
+    this.prefetchZoomDelta,
+  });
+
+  /// The lowest and highest zoom levels the source asks for tiles at.
+  int minZoom;
+
+  int maxZoom;
+
+  /// The buffer on each side of a tile, in pixels of a 512-pixel tile.
+  int buffer;
+
+  /// Douglas-Peucker simplification tolerance, in tile pixels.
+  double tolerance;
+
+  /// Whether MapLibre clips the features to the tile and its buffer.
+  bool clip;
+
+  /// Whether MapLibre wraps the features across the antimeridian.
+  bool wrap;
+
+  /// How long a tile request waits for Dart's reply, in milliseconds.
+  int replyTimeoutMs;
+
+  /// Android only: how many zoom levels below the view this source also
+  /// loads. Null keeps the map's setting.
+  int? prefetchZoomDelta;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      minZoom,
+      maxZoom,
+      buffer,
+      tolerance,
+      clip,
+      wrap,
+      replyTimeoutMs,
+      prefetchZoomDelta,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PgCustomGeometrySourceOptions decode(Object result) {
+    result as List<Object?>;
+    return PgCustomGeometrySourceOptions(
+      minZoom: result[0]! as int,
+      maxZoom: result[1]! as int,
+      buffer: result[2]! as int,
+      tolerance: result[3]! as double,
+      clip: result[4]! as bool,
+      wrap: result[5]! as bool,
+      replyTimeoutMs: result[6]! as int,
+      prefetchZoomDelta: result[7] as int?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PgCustomGeometrySourceOptions ||
+        other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(minZoom, other.minZoom) &&
+        _deepEquals(maxZoom, other.maxZoom) &&
+        _deepEquals(buffer, other.buffer) &&
+        _deepEquals(tolerance, other.tolerance) &&
+        _deepEquals(clip, other.clip) &&
+        _deepEquals(wrap, other.wrap) &&
+        _deepEquals(replyTimeoutMs, other.replyTimeoutMs) &&
+        _deepEquals(prefetchZoomDelta, other.prefetchZoomDelta);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PgCustomGeometrySourceOptions(minZoom: $minZoom, maxZoom: $maxZoom, buffer: $buffer, tolerance: $tolerance, clip: $clip, wrap: $wrap, replyTimeoutMs: $replyTimeoutMs, prefetchZoomDelta: $prefetchZoomDelta)';
+  }
+}
+
+/// A tile of a custom geometry source that was drawn empty because Dart's
+/// reply was late, failed or broke the reply format.
+class PgCustomGeometryTileError {
+  PgCustomGeometryTileError({
+    required this.sourceId,
+    required this.z,
+    required this.x,
+    required this.y,
+    required this.kind,
+    required this.message,
+  });
+
+  String sourceId;
+
+  int z;
+
+  int x;
+
+  int y;
+
+  PgCustomGeometryTileErrorKind kind;
+
+  String message;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      sourceId,
+      z,
+      x,
+      y,
+      kind,
+      message,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PgCustomGeometryTileError decode(Object result) {
+    result as List<Object?>;
+    return PgCustomGeometryTileError(
+      sourceId: result[0]! as String,
+      z: result[1]! as int,
+      x: result[2]! as int,
+      y: result[3]! as int,
+      kind: result[4]! as PgCustomGeometryTileErrorKind,
+      message: result[5]! as String,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PgCustomGeometryTileError ||
+        other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(sourceId, other.sourceId) &&
+        _deepEquals(z, other.z) &&
+        _deepEquals(x, other.x) &&
+        _deepEquals(y, other.y) &&
+        _deepEquals(kind, other.kind) &&
+        _deepEquals(message, other.message);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PgCustomGeometryTileError(sourceId: $sourceId, z: $z, x: $x, y: $y, kind: $kind, message: $message)';
+  }
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -2182,92 +2362,101 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PgLocationSource) {
       buffer.putUint8(136);
       writeValue(buffer, value.index);
-    } else if (value is PgOfflineDownloadEvent) {
+    } else if (value is PgCustomGeometryTileErrorKind) {
       buffer.putUint8(137);
-      writeValue(buffer, value.encode());
-    } else if (value is PgLatLng) {
+      writeValue(buffer, value.index);
+    } else if (value is PgOfflineDownloadEvent) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    } else if (value is PgLatLngBounds) {
+    } else if (value is PgLatLng) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    } else if (value is PgLatLngQuad) {
+    } else if (value is PgLatLngBounds) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    } else if (value is PgScreenPoint) {
+    } else if (value is PgLatLngQuad) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    } else if (value is PgEdgeInsets) {
+    } else if (value is PgScreenPoint) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraPosition) {
+    } else if (value is PgEdgeInsets) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateNewCameraPosition) {
+    } else if (value is PgCameraPosition) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateNewLatLng) {
+    } else if (value is PgCameraUpdateNewCameraPosition) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateNewLatLngBounds) {
+    } else if (value is PgCameraUpdateNewLatLng) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateNewLatLngZoom) {
+    } else if (value is PgCameraUpdateNewLatLngBounds) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateScrollBy) {
+    } else if (value is PgCameraUpdateNewLatLngZoom) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateZoomBy) {
+    } else if (value is PgCameraUpdateScrollBy) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateZoomIn) {
+    } else if (value is PgCameraUpdateZoomBy) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateZoomOut) {
+    } else if (value is PgCameraUpdateZoomIn) {
       buffer.putUint8(151);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateZoomTo) {
+    } else if (value is PgCameraUpdateZoomOut) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateBearingTo) {
+    } else if (value is PgCameraUpdateZoomTo) {
       buffer.putUint8(153);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateTiltTo) {
+    } else if (value is PgCameraUpdateBearingTo) {
       buffer.putUint8(154);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraTargetBounds) {
+    } else if (value is PgCameraUpdateTiltTo) {
       buffer.putUint8(155);
       writeValue(buffer, value.encode());
-    } else if (value is PgMinMaxZoomPreference) {
+    } else if (value is PgCameraTargetBounds) {
       buffer.putUint8(156);
       writeValue(buffer, value.encode());
-    } else if (value is PgMyLocationStyle) {
+    } else if (value is PgMinMaxZoomPreference) {
       buffer.putUint8(157);
       writeValue(buffer, value.encode());
-    } else if (value is PgLocationEngineProperties) {
+    } else if (value is PgMyLocationStyle) {
       buffer.putUint8(158);
       writeValue(buffer, value.encode());
-    } else if (value is PgMapOptions) {
+    } else if (value is PgLocationEngineProperties) {
       buffer.putUint8(159);
       writeValue(buffer, value.encode());
-    } else if (value is PgCreationParams) {
+    } else if (value is PgMapOptions) {
       buffer.putUint8(160);
       writeValue(buffer, value.encode());
-    } else if (value is PgManualLocationUpdate) {
+    } else if (value is PgCreationParams) {
       buffer.putUint8(161);
       writeValue(buffer, value.encode());
-    } else if (value is PgUserHeading) {
+    } else if (value is PgManualLocationUpdate) {
       buffer.putUint8(162);
       writeValue(buffer, value.encode());
-    } else if (value is PgUserLocation) {
+    } else if (value is PgUserHeading) {
       buffer.putUint8(163);
       writeValue(buffer, value.encode());
-    } else if (value is PgFeatureTap) {
+    } else if (value is PgUserLocation) {
       buffer.putUint8(164);
       writeValue(buffer, value.encode());
-    } else if (value is PgFeatureDrag) {
+    } else if (value is PgFeatureTap) {
       buffer.putUint8(165);
+      writeValue(buffer, value.encode());
+    } else if (value is PgFeatureDrag) {
+      buffer.putUint8(166);
+      writeValue(buffer, value.encode());
+    } else if (value is PgCustomGeometrySourceOptions) {
+      buffer.putUint8(167);
+      writeValue(buffer, value.encode());
+    } else if (value is PgCustomGeometryTileError) {
+      buffer.putUint8(168);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -2304,63 +2493,72 @@ class _PigeonCodec extends StandardMessageCodec {
         final value = readValue(buffer) as int?;
         return value == null ? null : PgLocationSource.values[value];
       case 137:
-        return PgOfflineDownloadEvent.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null
+            ? null
+            : PgCustomGeometryTileErrorKind.values[value];
       case 138:
-        return PgLatLng.decode(readValue(buffer)!);
+        return PgOfflineDownloadEvent.decode(readValue(buffer)!);
       case 139:
-        return PgLatLngBounds.decode(readValue(buffer)!);
+        return PgLatLng.decode(readValue(buffer)!);
       case 140:
-        return PgLatLngQuad.decode(readValue(buffer)!);
+        return PgLatLngBounds.decode(readValue(buffer)!);
       case 141:
-        return PgScreenPoint.decode(readValue(buffer)!);
+        return PgLatLngQuad.decode(readValue(buffer)!);
       case 142:
-        return PgEdgeInsets.decode(readValue(buffer)!);
+        return PgScreenPoint.decode(readValue(buffer)!);
       case 143:
-        return PgCameraPosition.decode(readValue(buffer)!);
+        return PgEdgeInsets.decode(readValue(buffer)!);
       case 144:
-        return PgCameraUpdateNewCameraPosition.decode(readValue(buffer)!);
+        return PgCameraPosition.decode(readValue(buffer)!);
       case 145:
-        return PgCameraUpdateNewLatLng.decode(readValue(buffer)!);
+        return PgCameraUpdateNewCameraPosition.decode(readValue(buffer)!);
       case 146:
-        return PgCameraUpdateNewLatLngBounds.decode(readValue(buffer)!);
+        return PgCameraUpdateNewLatLng.decode(readValue(buffer)!);
       case 147:
-        return PgCameraUpdateNewLatLngZoom.decode(readValue(buffer)!);
+        return PgCameraUpdateNewLatLngBounds.decode(readValue(buffer)!);
       case 148:
-        return PgCameraUpdateScrollBy.decode(readValue(buffer)!);
+        return PgCameraUpdateNewLatLngZoom.decode(readValue(buffer)!);
       case 149:
-        return PgCameraUpdateZoomBy.decode(readValue(buffer)!);
+        return PgCameraUpdateScrollBy.decode(readValue(buffer)!);
       case 150:
-        return PgCameraUpdateZoomIn.decode(readValue(buffer)!);
+        return PgCameraUpdateZoomBy.decode(readValue(buffer)!);
       case 151:
-        return PgCameraUpdateZoomOut.decode(readValue(buffer)!);
+        return PgCameraUpdateZoomIn.decode(readValue(buffer)!);
       case 152:
-        return PgCameraUpdateZoomTo.decode(readValue(buffer)!);
+        return PgCameraUpdateZoomOut.decode(readValue(buffer)!);
       case 153:
-        return PgCameraUpdateBearingTo.decode(readValue(buffer)!);
+        return PgCameraUpdateZoomTo.decode(readValue(buffer)!);
       case 154:
-        return PgCameraUpdateTiltTo.decode(readValue(buffer)!);
+        return PgCameraUpdateBearingTo.decode(readValue(buffer)!);
       case 155:
-        return PgCameraTargetBounds.decode(readValue(buffer)!);
+        return PgCameraUpdateTiltTo.decode(readValue(buffer)!);
       case 156:
-        return PgMinMaxZoomPreference.decode(readValue(buffer)!);
+        return PgCameraTargetBounds.decode(readValue(buffer)!);
       case 157:
-        return PgMyLocationStyle.decode(readValue(buffer)!);
+        return PgMinMaxZoomPreference.decode(readValue(buffer)!);
       case 158:
-        return PgLocationEngineProperties.decode(readValue(buffer)!);
+        return PgMyLocationStyle.decode(readValue(buffer)!);
       case 159:
-        return PgMapOptions.decode(readValue(buffer)!);
+        return PgLocationEngineProperties.decode(readValue(buffer)!);
       case 160:
-        return PgCreationParams.decode(readValue(buffer)!);
+        return PgMapOptions.decode(readValue(buffer)!);
       case 161:
-        return PgManualLocationUpdate.decode(readValue(buffer)!);
+        return PgCreationParams.decode(readValue(buffer)!);
       case 162:
-        return PgUserHeading.decode(readValue(buffer)!);
+        return PgManualLocationUpdate.decode(readValue(buffer)!);
       case 163:
-        return PgUserLocation.decode(readValue(buffer)!);
+        return PgUserHeading.decode(readValue(buffer)!);
       case 164:
-        return PgFeatureTap.decode(readValue(buffer)!);
+        return PgUserLocation.decode(readValue(buffer)!);
       case 165:
+        return PgFeatureTap.decode(readValue(buffer)!);
+      case 166:
         return PgFeatureDrag.decode(readValue(buffer)!);
+      case 167:
+        return PgCustomGeometrySourceOptions.decode(readValue(buffer)!);
+      case 168:
+        return PgCustomGeometryTileError.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -3770,6 +3968,79 @@ class MapLibreMapHostApi {
     );
   }
 
+  /// Adds the custom geometry source [sourceId], whose tiles native asks of
+  /// Dart through [MapLibreMapFlutterApi.customGeometrySourceTile]. Without
+  /// a style the add waits for the next style load and answers then.
+  Future<void> sourceAddCustomGeometry(
+    String sourceId,
+    PgCustomGeometrySourceOptions options,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.maplibre_gl.MapLibreMapHostApi.sourceAddCustomGeometry$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[sourceId, options],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Makes the custom geometry source [sourceId] ask again for its tiles
+  /// within [bounds], or for every tile when [bounds] is null.
+  Future<void> sourceInvalidateCustomGeometry(
+    String sourceId,
+    PgLatLngBounds? bounds,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.maplibre_gl.MapLibreMapHostApi.sourceInvalidateCustomGeometry$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[sourceId, bounds],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Sets how many zoom levels below the view the map also loads. iOS has
+  /// only an on or off switch: 0 turns it off and any other value on.
+  Future<void> mapSetPrefetchZoomDelta(int delta) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.maplibre_gl.MapLibreMapHostApi.mapSetPrefetchZoomDelta$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[delta],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
   /// Adds a raster layer [imageLayerId] that draws the source
   /// [imageSourceId], on top of the others.
   Future<void> styleAddLayer(
@@ -4887,6 +5158,19 @@ abstract class MapLibreMapFlutterApi {
     PgUserHeading? heading,
   );
 
+  /// The packed features of tile [z]/[x]/[y] of the custom geometry source
+  /// [sourceId], in the format of `doc/custom-geometry-reply.md`, or null
+  /// for a tile with no features.
+  Future<Uint8List?> customGeometrySourceTile(
+    String sourceId,
+    int z,
+    int x,
+    int y,
+  );
+
+  /// A tile of a custom geometry source was drawn empty.
+  Future<void> customGeometrySourceOnTileError(PgCustomGeometryTileError error);
+
   static void setUp(
     MapLibreMapFlutterApi? api, {
     BinaryMessenger? binaryMessenger,
@@ -5182,6 +5466,65 @@ abstract class MapLibreMapFlutterApi {
           final PgUserHeading? arg_heading = args[1] as PgUserHeading?;
           try {
             await api.mapOnUserLocationUpdated(arg_userLocation, arg_heading);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.maplibre_gl.MapLibreMapFlutterApi.customGeometrySourceTile$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String arg_sourceId = args[0]! as String;
+          final int arg_z = args[1]! as int;
+          final int arg_x = args[2]! as int;
+          final int arg_y = args[3]! as int;
+          try {
+            final Uint8List? output = await api.customGeometrySourceTile(
+              arg_sourceId,
+              arg_z,
+              arg_x,
+              arg_y,
+            );
+            return wrapResponse(result: output);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.maplibre_gl.MapLibreMapFlutterApi.customGeometrySourceOnTileError$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final PgCustomGeometryTileError arg_error =
+              args[0]! as PgCustomGeometryTileError;
+          try {
+            await api.customGeometrySourceOnTileError(arg_error);
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

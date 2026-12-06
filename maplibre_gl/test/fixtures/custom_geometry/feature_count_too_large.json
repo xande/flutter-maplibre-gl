@@ -1,0 +1,4 @@
+{
+  "reject": 2,
+  "why": "featureCount 4294967295 cannot fit in the bytes left."
+}

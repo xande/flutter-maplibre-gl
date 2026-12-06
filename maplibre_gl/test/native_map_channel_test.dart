@@ -711,6 +711,9 @@ void main() {
       'mapToScreenLocation',
       'mapToScreenLocationBatch',
       'styleRemoveSource',
+      'sourceAddCustomGeometry',
+      'sourceInvalidateCustomGeometry',
+      'mapSetPrefetchZoomDelta',
       'styleAddLayer',
       'styleAddLayerBelow',
       'styleRemoveLayer',
@@ -765,6 +768,8 @@ void main() {
       'mapOnCameraTrackingDismissed',
       'mapOnIdle',
       'mapOnUserLocationUpdated',
+      'customGeometrySourceTile',
+      'customGeometrySourceOnTileError',
     ];
     const generated = {
       'Dart': 'lib/src/native/messages.g.dart',

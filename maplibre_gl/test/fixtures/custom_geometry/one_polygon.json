@@ -1,0 +1,51 @@
+{
+  "features": [
+    {
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              10.0,
+              50.0
+            ],
+            [
+              11.0,
+              50.0
+            ],
+            [
+              11.0,
+              51.0
+            ],
+            [
+              10.0,
+              51.0
+            ],
+            [
+              10.0,
+              50.0
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "name": {
+          "type": "string",
+          "value": "café"
+        },
+        "height": {
+          "type": "double",
+          "value": 12.5
+        },
+        "count": {
+          "type": "int",
+          "value": "42"
+        },
+        "visible": {
+          "type": "bool",
+          "value": true
+        }
+      }
+    }
+  ]
+}

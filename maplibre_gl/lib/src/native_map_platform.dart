@@ -73,6 +73,7 @@ class _MapLibreNativePlatform extends MapLibrePlatform
     if (id != null) {
       MapLibreMapFlutterApi.setUp(null, messageChannelSuffix: '$id');
     }
+    _customGeometrySources.clear();
     super.dispose();
   }
 
@@ -913,6 +914,13 @@ class _MapLibreNativePlatform extends MapLibrePlatform
     final note = _idNotes[sourceId];
     await _inOrder([_sourceKey(sourceId)], () async {
       await _api.styleRemoveSource(sourceId);
+      if (_customGeometrySources.containsKey(sourceId) &&
+          !await _styleHasSource(sourceId)) {
+        // Native asks nothing more of a removed source; a tile request
+        // already on its way finds no answerer and gets an empty tile. A
+        // source a layer still uses stays, and keeps its answerer.
+        _customGeometrySources.remove(sourceId);
+      }
       if (!_generatedIdSources.contains(sourceId)) return;
       if (_idNotes[sourceId] != note) return;
       final sourceIds = await _api.styleGetSourceIds();
@@ -920,6 +928,131 @@ class _MapLibreNativePlatform extends MapLibrePlatform
         _generatedIdSources.remove(sourceId);
       }
     });
+  }
+
+  /// Whether the style holds [sourceId]; false with no style, as when a
+  /// remove ended an add that was waiting for the style.
+  Future<bool> _styleHasSource(String sourceId) async {
+    try {
+      return (await _api.styleGetSourceIds()).contains(sourceId);
+    } on PlatformException catch (e) {
+      if (e.code == 'STYLE_NOT_READY') return false;
+      rethrow;
+    }
+  }
+
+  /// The answerers of this map's custom geometry sources, by source id.
+  final Map<String, _CustomGeometrySource> _customGeometrySources = {};
+
+  @override
+  Future<void> addCustomGeometrySource(
+    String sourceId,
+    CustomGeometryTileAnswer answer, {
+    required CustomGeometrySourceOptions options,
+    void Function(CustomGeometryTileError error)? onTileError,
+  }) async {
+    final source = _CustomGeometrySource(answer, onTileError);
+    // In order with the other calls on the source, but only until the add
+    // is sent: native holds an add made before a style loads until one
+    // does, and a removeSource made meanwhile must reach it to end it.
+    late final Future<void> added;
+    await _inOrder([_sourceKey(sourceId)], () async {
+      // Registered before the add, as native may ask for a tile before it
+      // answers. An add that fails takes away only its own registration.
+      final replaced = _customGeometrySources[sourceId];
+      _customGeometrySources[sourceId] = source;
+      added = () async {
+        try {
+          await _api.sourceAddCustomGeometry(
+            sourceId,
+            PgCustomGeometrySourceOptions(
+              minZoom: options.minZoom,
+              maxZoom: options.maxZoom,
+              buffer: options.buffer,
+              tolerance: options.tolerance,
+              clip: options.clip,
+              wrap: options.wrap,
+              replyTimeoutMs: options.replyTimeout.inMilliseconds,
+              prefetchZoomDelta: options.prefetchZoomDelta,
+            ),
+          );
+        } catch (_) {
+          if (identical(_customGeometrySources[sourceId], source)) {
+            if (replaced == null) {
+              _customGeometrySources.remove(sourceId);
+            } else {
+              _customGeometrySources[sourceId] = replaced;
+            }
+          }
+          rethrow;
+        }
+      }();
+      // Awaited below; this keeps an early failure from counting as
+      // unhandled while the call above returns.
+      added.ignore();
+    });
+    await added;
+  }
+
+  @override
+  Future<void> invalidateCustomGeometrySource(
+    String sourceId, {
+    LatLngBounds? bounds,
+  }) async {
+    await _inOrder(
+      [_sourceKey(sourceId)],
+      () => _api.sourceInvalidateCustomGeometry(
+        sourceId,
+        bounds == null
+            ? null
+            : PgLatLngBounds(
+                southwest: PgLatLng(
+                  latitude: bounds.southwest.latitude,
+                  longitude: bounds.southwest.longitude,
+                ),
+                northeast: PgLatLng(
+                  latitude: bounds.northeast.latitude,
+                  longitude: bounds.northeast.longitude,
+                ),
+              ),
+      ),
+    );
+  }
+
+  @override
+  Future<void> setPrefetchZoomDelta(int delta) async {
+    RangeError.checkNotNegative(delta, 'delta');
+    await _api.mapSetPrefetchZoomDelta(delta);
+  }
+
+  @override
+  Future<Uint8List?> customGeometrySourceTile(
+    String sourceId,
+    int z,
+    int x,
+    int y,
+  ) async {
+    final source = _customGeometrySources[sourceId];
+    if (source == null) return null;
+    // A failure goes back to native, which draws the tile empty and reports
+    // it through customGeometrySourceOnTileError.
+    return source.answer(CustomGeometryTile(z, x, y));
+  }
+
+  @override
+  Future<void> customGeometrySourceOnTileError(
+    PgCustomGeometryTileError error,
+  ) async {
+    final onTileError = _customGeometrySources[error.sourceId]?.onTileError;
+    if (onTileError == null) return;
+    onTileError(
+      CustomGeometryTileError(
+        sourceId: error.sourceId,
+        tile: CustomGeometryTile(error.z, error.x, error.y),
+        kind: CustomGeometryTileErrorKind.values.byName(error.kind.name),
+        message: error.message,
+      ),
+    );
   }
 
   @override
@@ -2040,4 +2173,12 @@ class _MapCallMessenger extends BinaryMessenger {
     // ignore: deprecated_member_use
     return _messenger.handlePlatformMessage(channel, data, callback);
   }
+}
+
+/// The answerer of one custom geometry source, and who hears of its errors.
+class _CustomGeometrySource {
+  _CustomGeometrySource(this.answer, this.onTileError);
+
+  final CustomGeometryTileAnswer answer;
+  final void Function(CustomGeometryTileError error)? onTileError;
 }

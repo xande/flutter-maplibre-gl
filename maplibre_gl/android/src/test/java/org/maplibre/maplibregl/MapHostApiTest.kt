@@ -76,6 +76,7 @@ class MapHostApiTest {
         "sourceAddGeoJson" to ("rejectDuplicateSourceId" to 0),
         "styleAddSource" to ("rejectDuplicateSourceId" to 0),
         "styleAddImageSource" to ("rejectDuplicateSourceId" to 0),
+        "sourceAddCustomGeometry" to ("rejectDuplicateSourceId" to 0),
         "symbolLayerAdd" to ("rejectDuplicateLayerId" to 1),
         "lineLayerAdd" to ("rejectDuplicateLayerId" to 1),
         "fillLayerAdd" to ("rejectDuplicateLayerId" to 1),
@@ -108,6 +109,9 @@ class MapHostApiTest {
         PgEdgeInsets::class.java -> PgEdgeInsets(index.toDouble(), 1.0, 2.0, 3.0)
         PgLatLngQuad::class.java ->
             PgLatLngQuad(latLng(index), latLng(index + 1), latLng(index + 2), latLng(index + 3))
+        PgLatLngBounds::class.java -> PgLatLngBounds(latLng(index), latLng(index + 1))
+        PgCustomGeometrySourceOptions::class.java ->
+            PgCustomGeometrySourceOptions(0, 14L + index, 32, 0.375, true, false, 5000, null)
         else -> throw AssertionError("No argument for $type")
     }
 
@@ -144,7 +148,7 @@ class MapHostApiTest {
     fun mapCallsHasAMethodForEveryPigeonMethodAndNoOther() {
         val notCalls = setOf("isMapReady", "rejectDuplicateLayerId", "rejectDuplicateSourceId")
 
-        assertEquals(80, pigeonMethods.size)
+        assertEquals(83, pigeonMethods.size)
         assertEquals(
             pigeonMethods.map { it.name }.toSet(),
             MapCalls::class.java.methods.map { it.name }.toSet() - notCalls,

@@ -103,6 +103,9 @@ class MapLibreMapController: NSObject, FlutterPlatformView, MLNMapViewDelegate, 
     private var sourceAttributions: [String: String] = [:]
     /// Whether the current style was set as JSON rather than by URL.
     private var styleIsJSON = false
+    /// The custom geometry sources, whose tiles are asked of Dart. Made in
+    /// `init`, not lazily, so `deinit` never makes it.
+    private var customGeometrySources: CustomGeometrySources!
 
     private struct LayerChanges {
         /// Whether this plugin added the layer, rather than the style.
@@ -171,6 +174,13 @@ class MapLibreMapController: NSObject, FlutterPlatformView, MLNMapViewDelegate, 
         cancelSnapshot(FlutterError(
             code: "MAP_DISPOSED",
             message: "The map was disposed before the snapshot was ready.",
+            details: nil
+        ))
+        // Releases the tile requests still waiting, and answers the adds
+        // still waiting for a style.
+        customGeometrySources.tornDown(FlutterError(
+            code: "MAP_DISPOSED",
+            message: "The map was disposed before a style loaded.",
             details: nil
         ))
         // Leaves the handlers alone if a newer map with the same view id
@@ -252,6 +262,24 @@ class MapLibreMapController: NSObject, FlutterPlatformView, MLNMapViewDelegate, 
         eventApi = MapLibreMapFlutterApi(binaryMessenger: messenger, messageChannelSuffix: suffix)
 
         super.init()
+
+        customGeometrySources = CustomGeometrySources(
+            ask: { [weak self] sourceId, z, x, y, reply in
+                guard let api = self?.flutterApi else {
+                    reply(.failure(PigeonError(code: "MAP_DISPOSED", message: "The map was disposed.", details: nil)))
+                    return
+                }
+                api.customGeometrySourceTile(sourceId: sourceId, z: Int64(z), x: Int64(x), y: Int64(y)) {
+                    switch $0 {
+                    case let .success(bytes): reply(.success(bytes?.data))
+                    case let .failure(error): reply(.failure(error))
+                    }
+                }
+            },
+            onError: { [weak self] error in
+                self?.flutterApi?.customGeometrySourceOnTileError(error: error) { _ in }
+            }
+        )
 
         hostApi.controller = self
         hostApi.register(binaryMessenger: binaryMessenger, messageChannelSuffix: channelSuffix)
@@ -1490,6 +1518,11 @@ class MapLibreMapController: NSObject, FlutterPlatformView, MLNMapViewDelegate, 
     }
 
     func styleRemoveSource(sourceId: String, result: @escaping FlutterResult) {
+        // A custom geometry source still waiting for a style needs none.
+        if customGeometrySources.cancelQueued(sourceId) {
+            result(nil)
+            return
+        }
         guard let style = mapView.style else {
             result(styleNotReadyError())
             return
@@ -1504,7 +1537,30 @@ class MapLibreMapController: NSObject, FlutterPlatformView, MLNMapViewDelegate, 
         if style.source(withIdentifier: sourceId) == nil {
             addedShapesByLayer.removeValue(forKey: sourceId)
             sourceAttributions.removeValue(forKey: sourceId)
+            customGeometrySources.removed(sourceId)
         }
+        result(nil)
+    }
+
+    func sourceAddCustomGeometry(
+        sourceId: String,
+        options: PgCustomGeometrySourceOptions,
+        result: @escaping FlutterResult
+    ) {
+        customGeometrySources.add(sourceId: sourceId, options: options, result: result)
+    }
+
+    func sourceInvalidateCustomGeometry(
+        sourceId: String,
+        bounds: PgLatLngBounds?,
+        result: @escaping FlutterResult
+    ) {
+        customGeometrySources.invalidate(sourceId: sourceId, bounds: bounds, result: result)
+    }
+
+    /// MLNMapView has only an on or off switch for every source.
+    func mapSetPrefetchZoomDelta(delta: Int64, result: @escaping FlutterResult) {
+        mapView.prefetchesTiles = delta > 0
         result(nil)
     }
 
@@ -2712,6 +2768,9 @@ class MapLibreMapController: NSObject, FlutterPlatformView, MLNMapViewDelegate, 
         interactiveFeatureLayerIds.removeAll()
         layerChanges.removeAll()
         sourceAttributions.removeAll()
+        // The custom geometry sources added before the style loaded go to it
+        // now, before Dart hears that it loaded.
+        customGeometrySources.styleLoaded(style)
 
         // A parked mapWaitForMap is answered once: a later style load, after
         // a setStyle, must not reply to the same message again.
@@ -4251,6 +4310,8 @@ class MapLibreMapController: NSObject, FlutterPlatformView, MLNMapViewDelegate, 
     }
 
     func setStyleString(styleString: String) {
+        // The new style holds none of the custom geometry sources.
+        customGeometrySources.styleDropped()
         interactiveFeatureLayerIds.removeAll()
         addedShapesByLayer.removeAll()
         layerChanges.removeAll()

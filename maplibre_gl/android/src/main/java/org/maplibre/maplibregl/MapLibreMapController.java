@@ -306,6 +306,14 @@ final class MapLibreMapController
   private Map<String, Object> addedFeaturesByLayer;
 
   private LatLngBounds bounds = null;
+
+  // The custom geometry sources, whose tiles MapLibre asks of Dart.
+  private CustomGeometrySources customGeometrySources;
+
+  // The prefetch zoom delta Dart set, kept for a MapView rebuilt after an activity recreation;
+  // null keeps the SDK default.
+  private Integer prefetchZoomDelta = null;
+
   Style.OnStyleLoaded onStyleLoadedCallback =
       new Style.OnStyleLoaded() {
         @Override
@@ -328,6 +336,9 @@ final class MapLibreMapController
 
           mapLibreMap.addOnMapClickListener(MapLibreMapController.this);
           mapLibreMap.addOnMapLongClickListener(MapLibreMapController.this);
+
+          // The adds made before the style existed, before Dart hears of the load.
+          customGeometrySources.styleLoaded(style);
 
           flutterApi.mapOnStyleLoaded(PigeonReplies.IGNORE);
         }
@@ -366,6 +377,7 @@ final class MapLibreMapController
     // The channels of this map are told apart by the view id, on both sides.
     this.messenger = messenger;
     this.flutterApi = new MapLibreMapFlutterApi(messenger, String.valueOf(id));
+    this.customGeometrySources = new CustomGeometrySources(flutterApi);
     MapLibreMapHostApi.Companion.setUp(messenger, new MapHostApi(this), String.valueOf(id));
   }
 
@@ -577,6 +589,10 @@ final class MapLibreMapController
     mapLibreMap.addOnCameraMoveListener(this);
     mapLibreMap.addOnCameraIdleListener(this);
 
+    if (prefetchZoomDelta != null) {
+      mapLibreMap.setPrefetchZoomDelta(prefetchZoomDelta);
+    }
+
     // Re-apply an app-provided attribution tint: UiSettings belongs to the
     // MapView, so a recreated view (activity rebind) would otherwise fall back
     // to the SDK default. Without the option we leave that default alone.
@@ -666,6 +682,8 @@ final class MapLibreMapController
     }
     // The data of the old style's sources must not come back through setGeoJsonFeature.
     addedFeaturesByLayer.clear();
+    // The old style's custom geometry sources go with it.
+    customGeometrySources.styleDropped();
     imageSourceCoordinates.clear();
     layerFilters.clear();
 
@@ -2307,6 +2325,27 @@ final class MapLibreMapController
   }
 
   @Override
+  public void mapSetPrefetchZoomDelta(long delta, MethodChannel.Result result) {
+    prefetchZoomDelta = Convert.toIntExact(delta);
+    if (mapLibreMap != null) {
+      mapLibreMap.setPrefetchZoomDelta(prefetchZoomDelta);
+    }
+    result.success(null);
+  }
+
+  @Override
+  public void sourceAddCustomGeometry(
+      String sourceId, PgCustomGeometrySourceOptions options, MethodChannel.Result result) {
+    customGeometrySources.add(style, sourceId, options, result);
+  }
+
+  @Override
+  public void sourceInvalidateCustomGeometry(
+      String sourceId, @Nullable PgLatLngBounds bounds, MethodChannel.Result result) {
+    customGeometrySources.invalidate(sourceId, bounds, result);
+  }
+
+  @Override
   public void mapForceOnlineMode(MethodChannel.Result result) {
     // Force online mode by setting connectivity to true
     if (mapView != null) {
@@ -3195,6 +3234,11 @@ final class MapLibreMapController
 
   @Override
   public void styleRemoveSource(String sourceId, MethodChannel.Result result) {
+    // An add waiting for a style is ended without one.
+    if (customGeometrySources.cancelQueued(sourceId)) {
+      result.success(null);
+      return;
+    }
     if (style == null || !style.isFullyLoaded()) {
       replyStyleNotReady(result);
       return;
@@ -3203,6 +3247,7 @@ final class MapLibreMapController
     if (style.removeSource(sourceId)) {
       imageSourceCoordinates.remove(sourceId);
       addedFeaturesByLayer.remove(sourceId);
+      customGeometrySources.removed(sourceId);
     }
     result.success(null);
   }
@@ -4300,6 +4345,7 @@ final class MapLibreMapController
     }
     disposed = true;
     cancelSnapshot("MAP_DISPOSED", "The map was disposed before the snapshot was ready.");
+    customGeometrySources.tornDown("MAP_DISPOSED", "The map was disposed before a style loaded.");
     MapLibreMapHostApi.Companion.setUp(messenger, null, String.valueOf(id));
     // A mapWaitForMap call parked while the map was still being built is only ever
     // answered by onMapReady, which will not fire now. Answer it here, or the Dart
@@ -4364,6 +4410,9 @@ final class MapLibreMapController
       locationComponent.setLocationComponentEnabled(false);
     }
     stopListeningForLocationUpdates();
+
+    // The MapView goes, and the sources with it; Dart adds them again to the rebuilt one.
+    customGeometrySources.tornDown("MAP_NOT_READY", "The map view was destroyed before a style loaded.");
 
     // Persist MapView state so it can be restored when a new MapView is created
     // (e.g. across "Don't keep activities" or rotation).

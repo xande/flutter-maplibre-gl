@@ -2312,6 +2312,64 @@ class MapLibreMapController extends ChangeNotifier {
     return _maplibrePlatform.removeSource(sourceId);
   }
 
+  /// Adds a source whose tiles MapLibre asks of [answer], one tile at a time,
+  /// as it needs them. Android and iOS only; the other platforms throw
+  /// [UnsupportedError].
+  ///
+  /// [answer] gives the features of a tile, packed in the format of
+  /// `doc/custom-geometry-reply.md` in this package, or null for a tile with
+  /// no features. MapLibre asks on its own threads, each of which waits for
+  /// the answer for [CustomGeometrySourceOptions.replyTimeout] at most. A
+  /// tile whose answer fails, comes too late or breaks the format is drawn
+  /// empty, and [onTileError] hears of it; a malformed answer draws none of
+  /// its features. A tile drawn empty stays so until
+  /// [invalidateCustomGeometrySource] or until MapLibre asks for it again.
+  ///
+  /// Added before a style has loaded, the source goes on the map when one
+  /// loads, and this future completes then. A style that replaces the
+  /// current one drops the source, as it does every source; add it again
+  /// from [onStyleLoadedCallback]. [removeSource] removes it.
+  ///
+  /// Throws a [PlatformException] with code `SOURCE_ALREADY_EXISTS`, or
+  /// `SOURCE_REMOVED` when [removeSource] came before a style loaded.
+  Future<void> addCustomGeometrySource(
+    String sourceId,
+    CustomGeometryTileAnswer answer, {
+    CustomGeometrySourceOptions? options,
+    void Function(CustomGeometryTileError error)? onTileError,
+  }) {
+    return _maplibrePlatform.addCustomGeometrySource(
+      sourceId,
+      answer,
+      options: options ?? CustomGeometrySourceOptions(),
+      onTileError: onTileError,
+    );
+  }
+
+  /// Makes the custom geometry source [sourceId] ask again for its tiles
+  /// that meet [bounds], or for every tile when [bounds] is null. Android and
+  /// iOS only.
+  ///
+  /// Throws a [PlatformException] with code `SOURCE_NOT_FOUND` when the map
+  /// has no custom geometry source [sourceId].
+  Future<void> invalidateCustomGeometrySource(
+    String sourceId, {
+    LatLngBounds? bounds,
+  }) {
+    return _maplibrePlatform.invalidateCustomGeometrySource(
+      sourceId,
+      bounds: bounds,
+    );
+  }
+
+  /// Sets how many zoom levels below the view the map also loads, for every
+  /// source, so that zooming out shows coarser tiles at once. 0 turns this
+  /// off. iOS has only an on or off switch: any value above 0 turns it on.
+  /// Android and iOS only.
+  Future<void> setPrefetchZoomDelta(int delta) {
+    return _maplibrePlatform.setPrefetchZoomDelta(delta);
+  }
+
   /// Adds an image layer to the map's style at render time.
   ///
   /// Throws a [PlatformException] with code `UNSUPPORTED_SOURCE_TYPE` unless

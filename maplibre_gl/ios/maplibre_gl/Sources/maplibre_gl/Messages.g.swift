@@ -256,6 +256,13 @@ enum PgLocationSource: Int, CaseIterable {
   case manual = 1
 }
 
+/// Why a custom geometry source drew a tile empty.
+enum PgCustomGeometryTileErrorKind: Int, CaseIterable {
+  case timeout = 0
+  case replyError = 1
+  case malformedReply = 2
+}
+
 /// One event of an offline region download, sent for the download started
 /// with the same `downloadId`.
 ///
@@ -1879,6 +1886,149 @@ struct PgFeatureDrag: Hashable, CustomStringConvertible {
   }
 }
 
+/// The options of a custom geometry source, as MapLibre takes them.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PgCustomGeometrySourceOptions: Hashable, CustomStringConvertible {
+  /// The lowest and highest zoom levels the source asks for tiles at.
+  var minZoom: Int64
+  var maxZoom: Int64
+  /// The buffer on each side of a tile, in pixels of a 512-pixel tile.
+  var buffer: Int64
+  /// Douglas-Peucker simplification tolerance, in tile pixels.
+  var tolerance: Double
+  /// Whether MapLibre clips the features to the tile and its buffer.
+  var clip: Bool
+  /// Whether MapLibre wraps the features across the antimeridian.
+  var wrap: Bool
+  /// How long a tile request waits for Dart's reply, in milliseconds.
+  var replyTimeoutMs: Int64
+  /// Android only: how many zoom levels below the view this source also
+  /// loads. Null keeps the map's setting.
+  var prefetchZoomDelta: Int64? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PgCustomGeometrySourceOptions? {
+    let minZoom = pigeonVar_list[0] as! Int64
+    let maxZoom = pigeonVar_list[1] as! Int64
+    let buffer = pigeonVar_list[2] as! Int64
+    let tolerance = pigeonVar_list[3] as! Double
+    let clip = pigeonVar_list[4] as! Bool
+    let wrap = pigeonVar_list[5] as! Bool
+    let replyTimeoutMs = pigeonVar_list[6] as! Int64
+    let prefetchZoomDelta: Int64? = nilOrValue(pigeonVar_list[7])
+
+    return PgCustomGeometrySourceOptions(
+      minZoom: minZoom,
+      maxZoom: maxZoom,
+      buffer: buffer,
+      tolerance: tolerance,
+      clip: clip,
+      wrap: wrap,
+      replyTimeoutMs: replyTimeoutMs,
+      prefetchZoomDelta: prefetchZoomDelta
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      minZoom,
+      maxZoom,
+      buffer,
+      tolerance,
+      clip,
+      wrap,
+      replyTimeoutMs,
+      prefetchZoomDelta,
+    ]
+  }
+  static func == (lhs: PgCustomGeometrySourceOptions, rhs: PgCustomGeometrySourceOptions) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MessagesPigeonInternal.deepEquals(lhs.minZoom, rhs.minZoom) && MessagesPigeonInternal.deepEquals(lhs.maxZoom, rhs.maxZoom) && MessagesPigeonInternal.deepEquals(lhs.buffer, rhs.buffer) && MessagesPigeonInternal.deepEquals(lhs.tolerance, rhs.tolerance) && MessagesPigeonInternal.deepEquals(lhs.clip, rhs.clip) && MessagesPigeonInternal.deepEquals(lhs.wrap, rhs.wrap) && MessagesPigeonInternal.deepEquals(lhs.replyTimeoutMs, rhs.replyTimeoutMs) && MessagesPigeonInternal.deepEquals(lhs.prefetchZoomDelta, rhs.prefetchZoomDelta)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PgCustomGeometrySourceOptions")
+    MessagesPigeonInternal.deepHash(value: minZoom, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: maxZoom, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: buffer, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: tolerance, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: clip, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: wrap, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: replyTimeoutMs, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: prefetchZoomDelta, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PgCustomGeometrySourceOptions(minZoom: \(String(describing: minZoom)), maxZoom: \(String(describing: maxZoom)), buffer: \(String(describing: buffer)), tolerance: \(String(describing: tolerance)), clip: \(String(describing: clip)), wrap: \(String(describing: wrap)), replyTimeoutMs: \(String(describing: replyTimeoutMs)), prefetchZoomDelta: \(String(describing: prefetchZoomDelta)))"
+  }
+}
+
+/// A tile of a custom geometry source that was drawn empty because Dart's
+/// reply was late, failed or broke the reply format.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PgCustomGeometryTileError: Hashable, CustomStringConvertible {
+  var sourceId: String
+  var z: Int64
+  var x: Int64
+  var y: Int64
+  var kind: PgCustomGeometryTileErrorKind
+  var message: String
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PgCustomGeometryTileError? {
+    let sourceId = pigeonVar_list[0] as! String
+    let z = pigeonVar_list[1] as! Int64
+    let x = pigeonVar_list[2] as! Int64
+    let y = pigeonVar_list[3] as! Int64
+    let kind = pigeonVar_list[4] as! PgCustomGeometryTileErrorKind
+    let message = pigeonVar_list[5] as! String
+
+    return PgCustomGeometryTileError(
+      sourceId: sourceId,
+      z: z,
+      x: x,
+      y: y,
+      kind: kind,
+      message: message
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      sourceId,
+      z,
+      x,
+      y,
+      kind,
+      message,
+    ]
+  }
+  static func == (lhs: PgCustomGeometryTileError, rhs: PgCustomGeometryTileError) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MessagesPigeonInternal.deepEquals(lhs.sourceId, rhs.sourceId) && MessagesPigeonInternal.deepEquals(lhs.z, rhs.z) && MessagesPigeonInternal.deepEquals(lhs.x, rhs.x) && MessagesPigeonInternal.deepEquals(lhs.y, rhs.y) && MessagesPigeonInternal.deepEquals(lhs.kind, rhs.kind) && MessagesPigeonInternal.deepEquals(lhs.message, rhs.message)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PgCustomGeometryTileError")
+    MessagesPigeonInternal.deepHash(value: sourceId, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: z, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: x, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: y, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: kind, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: message, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PgCustomGeometryTileError(sourceId: \(String(describing: sourceId)), z: \(String(describing: z)), x: \(String(describing: x)), y: \(String(describing: y)), kind: \(String(describing: kind)), message: \(String(describing: message)))"
+  }
+}
+
 private class MessagesPigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -1931,63 +2081,73 @@ private class MessagesPigeonCodecReader: FlutterStandardReader {
       }
       return nil
     case 137:
-      return PgOfflineDownloadEvent.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return PgCustomGeometryTileErrorKind(rawValue: enumResultAsInt)
+      }
+      return nil
     case 138:
-      return PgLatLng.fromList(self.readValue() as! [Any?])
+      return PgOfflineDownloadEvent.fromList(self.readValue() as! [Any?])
     case 139:
-      return PgLatLngBounds.fromList(self.readValue() as! [Any?])
+      return PgLatLng.fromList(self.readValue() as! [Any?])
     case 140:
-      return PgLatLngQuad.fromList(self.readValue() as! [Any?])
+      return PgLatLngBounds.fromList(self.readValue() as! [Any?])
     case 141:
-      return PgScreenPoint.fromList(self.readValue() as! [Any?])
+      return PgLatLngQuad.fromList(self.readValue() as! [Any?])
     case 142:
-      return PgEdgeInsets.fromList(self.readValue() as! [Any?])
+      return PgScreenPoint.fromList(self.readValue() as! [Any?])
     case 143:
-      return PgCameraPosition.fromList(self.readValue() as! [Any?])
+      return PgEdgeInsets.fromList(self.readValue() as! [Any?])
     case 144:
-      return PgCameraUpdateNewCameraPosition.fromList(self.readValue() as! [Any?])
+      return PgCameraPosition.fromList(self.readValue() as! [Any?])
     case 145:
-      return PgCameraUpdateNewLatLng.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateNewCameraPosition.fromList(self.readValue() as! [Any?])
     case 146:
-      return PgCameraUpdateNewLatLngBounds.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateNewLatLng.fromList(self.readValue() as! [Any?])
     case 147:
-      return PgCameraUpdateNewLatLngZoom.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateNewLatLngBounds.fromList(self.readValue() as! [Any?])
     case 148:
-      return PgCameraUpdateScrollBy.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateNewLatLngZoom.fromList(self.readValue() as! [Any?])
     case 149:
-      return PgCameraUpdateZoomBy.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateScrollBy.fromList(self.readValue() as! [Any?])
     case 150:
-      return PgCameraUpdateZoomIn.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateZoomBy.fromList(self.readValue() as! [Any?])
     case 151:
-      return PgCameraUpdateZoomOut.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateZoomIn.fromList(self.readValue() as! [Any?])
     case 152:
-      return PgCameraUpdateZoomTo.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateZoomOut.fromList(self.readValue() as! [Any?])
     case 153:
-      return PgCameraUpdateBearingTo.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateZoomTo.fromList(self.readValue() as! [Any?])
     case 154:
-      return PgCameraUpdateTiltTo.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateBearingTo.fromList(self.readValue() as! [Any?])
     case 155:
-      return PgCameraTargetBounds.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateTiltTo.fromList(self.readValue() as! [Any?])
     case 156:
-      return PgMinMaxZoomPreference.fromList(self.readValue() as! [Any?])
+      return PgCameraTargetBounds.fromList(self.readValue() as! [Any?])
     case 157:
-      return PgMyLocationStyle.fromList(self.readValue() as! [Any?])
+      return PgMinMaxZoomPreference.fromList(self.readValue() as! [Any?])
     case 158:
-      return PgLocationEngineProperties.fromList(self.readValue() as! [Any?])
+      return PgMyLocationStyle.fromList(self.readValue() as! [Any?])
     case 159:
-      return PgMapOptions.fromList(self.readValue() as! [Any?])
+      return PgLocationEngineProperties.fromList(self.readValue() as! [Any?])
     case 160:
-      return PgCreationParams.fromList(self.readValue() as! [Any?])
+      return PgMapOptions.fromList(self.readValue() as! [Any?])
     case 161:
-      return PgManualLocationUpdate.fromList(self.readValue() as! [Any?])
+      return PgCreationParams.fromList(self.readValue() as! [Any?])
     case 162:
-      return PgUserHeading.fromList(self.readValue() as! [Any?])
+      return PgManualLocationUpdate.fromList(self.readValue() as! [Any?])
     case 163:
-      return PgUserLocation.fromList(self.readValue() as! [Any?])
+      return PgUserHeading.fromList(self.readValue() as! [Any?])
     case 164:
-      return PgFeatureTap.fromList(self.readValue() as! [Any?])
+      return PgUserLocation.fromList(self.readValue() as! [Any?])
     case 165:
+      return PgFeatureTap.fromList(self.readValue() as! [Any?])
+    case 166:
       return PgFeatureDrag.fromList(self.readValue() as! [Any?])
+    case 167:
+      return PgCustomGeometrySourceOptions.fromList(self.readValue() as! [Any?])
+    case 168:
+      return PgCustomGeometryTileError.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -2020,92 +2180,101 @@ private class MessagesPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PgLocationSource {
       super.writeByte(136)
       super.writeValue(value.rawValue)
-    } else if let value = value as? PgOfflineDownloadEvent {
+    } else if let value = value as? PgCustomGeometryTileErrorKind {
       super.writeByte(137)
-      super.writeValue(value.toList())
-    } else if let value = value as? PgLatLng {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? PgOfflineDownloadEvent {
       super.writeByte(138)
       super.writeValue(value.toList())
-    } else if let value = value as? PgLatLngBounds {
+    } else if let value = value as? PgLatLng {
       super.writeByte(139)
       super.writeValue(value.toList())
-    } else if let value = value as? PgLatLngQuad {
+    } else if let value = value as? PgLatLngBounds {
       super.writeByte(140)
       super.writeValue(value.toList())
-    } else if let value = value as? PgScreenPoint {
+    } else if let value = value as? PgLatLngQuad {
       super.writeByte(141)
       super.writeValue(value.toList())
-    } else if let value = value as? PgEdgeInsets {
+    } else if let value = value as? PgScreenPoint {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraPosition {
+    } else if let value = value as? PgEdgeInsets {
       super.writeByte(143)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateNewCameraPosition {
+    } else if let value = value as? PgCameraPosition {
       super.writeByte(144)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateNewLatLng {
+    } else if let value = value as? PgCameraUpdateNewCameraPosition {
       super.writeByte(145)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateNewLatLngBounds {
+    } else if let value = value as? PgCameraUpdateNewLatLng {
       super.writeByte(146)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateNewLatLngZoom {
+    } else if let value = value as? PgCameraUpdateNewLatLngBounds {
       super.writeByte(147)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateScrollBy {
+    } else if let value = value as? PgCameraUpdateNewLatLngZoom {
       super.writeByte(148)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateZoomBy {
+    } else if let value = value as? PgCameraUpdateScrollBy {
       super.writeByte(149)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateZoomIn {
+    } else if let value = value as? PgCameraUpdateZoomBy {
       super.writeByte(150)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateZoomOut {
+    } else if let value = value as? PgCameraUpdateZoomIn {
       super.writeByte(151)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateZoomTo {
+    } else if let value = value as? PgCameraUpdateZoomOut {
       super.writeByte(152)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateBearingTo {
+    } else if let value = value as? PgCameraUpdateZoomTo {
       super.writeByte(153)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateTiltTo {
+    } else if let value = value as? PgCameraUpdateBearingTo {
       super.writeByte(154)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraTargetBounds {
+    } else if let value = value as? PgCameraUpdateTiltTo {
       super.writeByte(155)
       super.writeValue(value.toList())
-    } else if let value = value as? PgMinMaxZoomPreference {
+    } else if let value = value as? PgCameraTargetBounds {
       super.writeByte(156)
       super.writeValue(value.toList())
-    } else if let value = value as? PgMyLocationStyle {
+    } else if let value = value as? PgMinMaxZoomPreference {
       super.writeByte(157)
       super.writeValue(value.toList())
-    } else if let value = value as? PgLocationEngineProperties {
+    } else if let value = value as? PgMyLocationStyle {
       super.writeByte(158)
       super.writeValue(value.toList())
-    } else if let value = value as? PgMapOptions {
+    } else if let value = value as? PgLocationEngineProperties {
       super.writeByte(159)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCreationParams {
+    } else if let value = value as? PgMapOptions {
       super.writeByte(160)
       super.writeValue(value.toList())
-    } else if let value = value as? PgManualLocationUpdate {
+    } else if let value = value as? PgCreationParams {
       super.writeByte(161)
       super.writeValue(value.toList())
-    } else if let value = value as? PgUserHeading {
+    } else if let value = value as? PgManualLocationUpdate {
       super.writeByte(162)
       super.writeValue(value.toList())
-    } else if let value = value as? PgUserLocation {
+    } else if let value = value as? PgUserHeading {
       super.writeByte(163)
       super.writeValue(value.toList())
-    } else if let value = value as? PgFeatureTap {
+    } else if let value = value as? PgUserLocation {
       super.writeByte(164)
       super.writeValue(value.toList())
-    } else if let value = value as? PgFeatureDrag {
+    } else if let value = value as? PgFeatureTap {
       super.writeByte(165)
+      super.writeValue(value.toList())
+    } else if let value = value as? PgFeatureDrag {
+      super.writeByte(166)
+      super.writeValue(value.toList())
+    } else if let value = value as? PgCustomGeometrySourceOptions {
+      super.writeByte(167)
+      super.writeValue(value.toList())
+    } else if let value = value as? PgCustomGeometryTileError {
+      super.writeByte(168)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -2633,6 +2802,16 @@ protocol MapLibreMapHostApi {
   func mapToScreenLocationBatch(coordinates: FlutterStandardTypedData, completion: @escaping (Result<FlutterStandardTypedData, Error>) -> Void)
   /// Removes the source [sourceId] from the style.
   func styleRemoveSource(sourceId: String, completion: @escaping (Result<Void, Error>) -> Void)
+  /// Adds the custom geometry source [sourceId], whose tiles native asks of
+  /// Dart through [MapLibreMapFlutterApi.customGeometrySourceTile]. Without
+  /// a style the add waits for the next style load and answers then.
+  func sourceAddCustomGeometry(sourceId: String, options: PgCustomGeometrySourceOptions, completion: @escaping (Result<Void, Error>) -> Void)
+  /// Makes the custom geometry source [sourceId] ask again for its tiles
+  /// within [bounds], or for every tile when [bounds] is null.
+  func sourceInvalidateCustomGeometry(sourceId: String, bounds: PgLatLngBounds?, completion: @escaping (Result<Void, Error>) -> Void)
+  /// Sets how many zoom levels below the view the map also loads. iOS has
+  /// only an on or off switch: 0 turns it off and any other value on.
+  func mapSetPrefetchZoomDelta(delta: Int64, completion: @escaping (Result<Void, Error>) -> Void)
   /// Adds a raster layer [imageLayerId] that draws the source
   /// [imageSourceId], on top of the others.
   func styleAddLayer(imageLayerId: String, imageSourceId: String, minzoom: Double?, maxzoom: Double?, completion: @escaping (Result<Void, Error>) -> Void)
@@ -3523,6 +3702,66 @@ class MapLibreMapHostApiSetup {
     } else {
       styleRemoveSourceChannel.setMessageHandler(nil)
     }
+    /// Adds the custom geometry source [sourceId], whose tiles native asks of
+    /// Dart through [MapLibreMapFlutterApi.customGeometrySourceTile]. Without
+    /// a style the add waits for the next style load and answers then.
+    let sourceAddCustomGeometryChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.maplibre_gl.MapLibreMapHostApi.sourceAddCustomGeometry\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      sourceAddCustomGeometryChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let sourceIdArg = args[0] as! String
+        let optionsArg = args[1] as! PgCustomGeometrySourceOptions
+        api.sourceAddCustomGeometry(sourceId: sourceIdArg, options: optionsArg) { result in
+          switch result {
+          case .success:
+            reply(wrapResult(nil))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      sourceAddCustomGeometryChannel.setMessageHandler(nil)
+    }
+    /// Makes the custom geometry source [sourceId] ask again for its tiles
+    /// within [bounds], or for every tile when [bounds] is null.
+    let sourceInvalidateCustomGeometryChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.maplibre_gl.MapLibreMapHostApi.sourceInvalidateCustomGeometry\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      sourceInvalidateCustomGeometryChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let sourceIdArg = args[0] as! String
+        let boundsArg: PgLatLngBounds? = nilOrValue(args[1])
+        api.sourceInvalidateCustomGeometry(sourceId: sourceIdArg, bounds: boundsArg) { result in
+          switch result {
+          case .success:
+            reply(wrapResult(nil))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      sourceInvalidateCustomGeometryChannel.setMessageHandler(nil)
+    }
+    /// Sets how many zoom levels below the view the map also loads. iOS has
+    /// only an on or off switch: 0 turns it off and any other value on.
+    let mapSetPrefetchZoomDeltaChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.maplibre_gl.MapLibreMapHostApi.mapSetPrefetchZoomDelta\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      mapSetPrefetchZoomDeltaChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let deltaArg = args[0] as! Int64
+        api.mapSetPrefetchZoomDelta(delta: deltaArg) { result in
+          switch result {
+          case .success:
+            reply(wrapResult(nil))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      mapSetPrefetchZoomDeltaChannel.setMessageHandler(nil)
+    }
     /// Adds a raster layer [imageLayerId] that draws the source
     /// [imageSourceId], on top of the others.
     let styleAddLayerChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.maplibre_gl.MapLibreMapHostApi.styleAddLayer\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
@@ -4405,6 +4644,12 @@ protocol MapLibreMapFlutterApiProtocol {
   func mapOnIdle(completion: @escaping (Result<Void, PigeonError>) -> Void)
   /// The user location changed, with the compass [heading] on iOS.
   func mapOnUserLocationUpdated(userLocation userLocationArg: PgUserLocation, heading headingArg: PgUserHeading?, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// The packed features of tile [z]/[x]/[y] of the custom geometry source
+  /// [sourceId], in the format of `doc/custom-geometry-reply.md`, or null
+  /// for a tile with no features.
+  func customGeometrySourceTile(sourceId sourceIdArg: String, z zArg: Int64, x xArg: Int64, y yArg: Int64, completion: @escaping (Result<FlutterStandardTypedData?, PigeonError>) -> Void)
+  /// A tile of a custom geometry source was drawn empty.
+  func customGeometrySourceOnTileError(error errorArg: PgCustomGeometryTileError, completion: @escaping (Result<Void, PigeonError>) -> Void)
 }
 class MapLibreMapFlutterApi: MapLibreMapFlutterApiProtocol {
   private let binaryMessenger: FlutterBinaryMessenger
@@ -4634,6 +4879,47 @@ class MapLibreMapFlutterApi: MapLibreMapFlutterApiProtocol {
     let channelName: String = "dev.flutter.pigeon.maplibre_gl.MapLibreMapFlutterApi.mapOnUserLocationUpdated\(messageChannelSuffix)"
     let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
     channel.sendMessage([userLocationArg, headingArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// The packed features of tile [z]/[x]/[y] of the custom geometry source
+  /// [sourceId], in the format of `doc/custom-geometry-reply.md`, or null
+  /// for a tile with no features.
+  func customGeometrySourceTile(sourceId sourceIdArg: String, z zArg: Int64, x xArg: Int64, y yArg: Int64, completion: @escaping (Result<FlutterStandardTypedData?, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.maplibre_gl.MapLibreMapFlutterApi.customGeometrySourceTile\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([sourceIdArg, zArg, xArg, yArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        let result: FlutterStandardTypedData? = nilOrValue(listResponse[0])
+        completion(.success(result))
+      }
+    }
+  }
+  /// A tile of a custom geometry source was drawn empty.
+  func customGeometrySourceOnTileError(error errorArg: PgCustomGeometryTileError, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.maplibre_gl.MapLibreMapFlutterApi.customGeometrySourceOnTileError\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([errorArg] as [Any?]) { response in
       guard let listResponse = response as? [Any?] else {
         completion(.failure(createConnectionError(withChannelName: channelName)))
         return

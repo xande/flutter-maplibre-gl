@@ -164,6 +164,22 @@ class CustomGeometryTilesTest {
     }
 
     @Test
+    fun anErrorStillQueuedWhenTheSourceClosesIsNotReported() {
+        // The platform thread is busy until the request has queued its error
+        // and the source has closed.
+        val gate = CountDownLatch(1)
+        val t = tiles { _, _, _, reply ->
+            reply(Result.failure(RuntimeException("no data")))
+            gate.await(5, TimeUnit.SECONDS)
+        }
+        assertTrue(pool.submit<List<*>> { t.features(0, 0, 0) }.get(5, TimeUnit.SECONDS).isEmpty())
+        t.close()
+        gate.countDown()
+        drainMain()
+        assertTrue(errors.isEmpty())
+    }
+
+    @Test
     fun anInterruptedRequestIsEmptyAtOnceAndKeepsTheInterrupt() {
         // MapLibre's releaseThreads calls shutdownNow on its pool.
         val asked = CountDownLatch(1)

@@ -682,8 +682,11 @@ final class MapLibreMapController
     }
     // The data of the old style's sources must not come back through setGeoJsonFeature.
     addedFeaturesByLayer.clear();
-    // The old style's custom geometry sources go with it.
-    customGeometrySources.styleDropped();
+    // The old style's custom geometry sources go with it, when a new style
+    // is set; an empty string sets none and leaves them on the map.
+    if (styleString != null && !styleString.isEmpty()) {
+      customGeometrySources.styleDropped();
+    }
     imageSourceCoordinates.clear();
     layerFilters.clear();
 

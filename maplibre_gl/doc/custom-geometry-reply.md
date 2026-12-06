@@ -89,6 +89,10 @@ lies inside its outer ring; MapLibre draws what it is given.
 The attributes become the feature's properties, with their types kept: a
 string, a number (double or integer) or a boolean. Features have no id.
 
+On Android, MapLibre turns every number into a double when it takes the
+features, so an integer beyond 2^53 in magnitude reaches the style rounded.
+Keep such values as strings.
+
 ## Versions
 
 A reader rejects a version it does not know. A change to this format raises

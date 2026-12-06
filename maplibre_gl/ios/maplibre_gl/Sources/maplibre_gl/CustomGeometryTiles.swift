@@ -145,12 +145,19 @@ final class CustomGeometryTiles {
     }
 
     private func report(_ z: Int, _ x: Int, _ y: Int, _ kind: TileErrorKind, _ message: String) {
-        lock.lock()
-        let isClosed = closed
-        lock.unlock()
         if isClosed { return }
         let onError = self.onError
-        main { onError(z, x, y, kind, message) }
+        main { [weak self] in
+            // Checked again: close may have come while this waited its turn.
+            guard let self = self, !self.isClosed else { return }
+            onError(z, x, y, kind, message)
+        }
+    }
+
+    private var isClosed: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return closed
     }
 
     private static func message(of error: Error) -> String {

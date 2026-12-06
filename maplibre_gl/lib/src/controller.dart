@@ -2350,8 +2350,11 @@ class MapLibreMapController extends ChangeNotifier {
   /// that meet [bounds], or for every tile when [bounds] is null. Android and
   /// iOS only.
   ///
-  /// Throws a [PlatformException] with code `SOURCE_NOT_FOUND` when the map
-  /// has no custom geometry source [sourceId].
+  /// Throws [ArgumentError] when [bounds] has its south above its north or
+  /// its west east of its east: bounds that cross the antimeridian go as two
+  /// calls, one each side. Throws a [PlatformException] with code
+  /// `SOURCE_NOT_FOUND` when the map has no custom geometry source
+  /// [sourceId].
   Future<void> invalidateCustomGeometrySource(
     String sourceId, {
     LatLngBounds? bounds,

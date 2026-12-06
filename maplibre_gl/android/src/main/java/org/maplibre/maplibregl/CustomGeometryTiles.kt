@@ -107,7 +107,11 @@ internal class CustomGeometryTiles(
 
     private fun report(z: Int, x: Int, y: Int, kind: TileErrorKind, message: String) {
         synchronized(lock) { if (closed) return }
-        main.execute { onError(z, x, y, kind, message) }
+        main.execute {
+            // Checked again: close may have come while this waited its turn.
+            if (synchronized(lock) { closed }) return@execute
+            onError(z, x, y, kind, message)
+        }
     }
 
     companion object {

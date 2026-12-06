@@ -4310,20 +4310,22 @@ class MapLibreMapController: NSObject, FlutterPlatformView, MLNMapViewDelegate, 
     }
 
     func setStyleString(styleString: String) {
-        // The new style holds none of the custom geometry sources.
-        customGeometrySources.styleDropped()
         interactiveFeatureLayerIds.removeAll()
         addedShapesByLayer.removeAll()
         layerChanges.removeAll()
         sourceAttributions.removeAll()
 
         styleIsJSON = Self.styleStringIsJSON(styleString)
+        // A new style holds none of the custom geometry sources; a string
+        // that sets no style leaves them on the map.
         if styleIsJSON {
+            customGeometrySources.styleDropped()
             mapView.styleJSON = styleString
         } else if let url = Self.styleStringAsURL(
             styleString,
             registrar: registrar
         ) {
+            customGeometrySources.styleDropped()
             mapView.styleURL = url;
         }
     }

@@ -123,7 +123,8 @@ class CustomGeometryReplyTest {
                 "string" -> assertEquals("$what.$key", value.asString, prim.asString)
                 "bool" -> assertEquals("$what.$key", value.asBoolean, prim.asBoolean)
                 "int" -> {
-                    // Kept as a Long, so MapLibre gets an integer.
+                    // The reader keeps a Long; MapLibre's own conversion
+                    // then makes it a double (doc/custom-geometry-reply.md).
                     assertTrue("$what.$key is ${prim.asNumber.javaClass}", prim.asNumber is Long)
                     assertEquals("$what.$key", value.asString.toLong(), prim.asLong)
                 }

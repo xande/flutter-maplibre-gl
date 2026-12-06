@@ -305,6 +305,21 @@ final class CustomGeometryTilesTests: XCTestCase {
         XCTAssertTrue(reported.isEmpty)
     }
 
+    func testAnErrorStillQueuedWhenTheSourceClosesIsNotReported() {
+        // The main stand-in is busy until the request has queued its error
+        // and the source has closed.
+        let gate = DispatchSemaphore(value: 0)
+        let t = tiles { _, _, _, reply in
+            reply(.failure(PigeonError(code: "error", message: "no data", details: nil)))
+            _ = gate.wait(timeout: .now() + 5)
+        }
+        XCTAssertTrue(request(t).isEmpty)
+        t.close()
+        gate.signal()
+        drainMain()
+        XCTAssertTrue(reported.isEmpty)
+    }
+
     func testARequestAfterCloseIsEmptyAndAsksNothing() throws {
         let bytes = try fixture("one_polygon")
         let t = tiles { _, _, _, reply in reply(.success(bytes)) }

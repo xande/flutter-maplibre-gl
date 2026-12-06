@@ -957,10 +957,13 @@ class _MapLibreNativePlatform extends MapLibrePlatform
     // does, and a removeSource made meanwhile must reach it to end it.
     late final Future<void> added;
     await _inOrder([_sourceKey(sourceId)], () async {
-      // Registered before the add, as native may ask for a tile before it
-      // answers. An add that fails takes away only its own registration.
-      final replaced = _customGeometrySources[sourceId];
-      _customGeometrySources[sourceId] = source;
+      final existing = _customGeometrySources[sourceId];
+      // A new id is registered before the add, as native may ask for a
+      // tile before it answers. An id already registered may be a source
+      // on the map, whose tiles stay with its answerer unless this add
+      // succeeds; until native says which, its tile requests wait (see
+      // customGeometrySourceTile).
+      if (existing == null) _customGeometrySources[sourceId] = source;
       added = () async {
         try {
           await _api.sourceAddCustomGeometry(
@@ -976,17 +979,19 @@ class _MapLibreNativePlatform extends MapLibrePlatform
               prefetchZoomDelta: options.prefetchZoomDelta,
             ),
           );
+          if (existing != null) _customGeometrySources[sourceId] = source;
         } catch (_) {
-          if (identical(_customGeometrySources[sourceId], source)) {
-            if (replaced == null) {
-              _customGeometrySources.remove(sourceId);
-            } else {
-              _customGeometrySources[sourceId] = replaced;
-            }
+          if (existing == null &&
+              identical(_customGeometrySources[sourceId], source)) {
+            _customGeometrySources.remove(sourceId);
           }
           rethrow;
         }
       }();
+      if (existing != null) {
+        _addsInFlight[sourceId] = added;
+        unawaited(_forgetAddWhenDone(sourceId, added));
+      }
       // Awaited below; this keeps an early failure from counting as
       // unhandled while the call above returns.
       added.ignore();
@@ -994,11 +999,28 @@ class _MapLibreNativePlatform extends MapLibrePlatform
     await added;
   }
 
+  /// The adds in flight of ids that already had an answerer, which a tile
+  /// request of that id waits for.
+  final Map<String, Future<void>> _addsInFlight = {};
+
+  Future<void> _forgetAddWhenDone(String sourceId, Future<void> added) async {
+    try {
+      await added;
+    } catch (_) {
+      // The caller of the add hears of its failure.
+    } finally {
+      if (identical(_addsInFlight[sourceId], added)) {
+        _addsInFlight.remove(sourceId);
+      }
+    }
+  }
+
   @override
   Future<void> invalidateCustomGeometrySource(
     String sourceId, {
     LatLngBounds? bounds,
   }) async {
+    if (bounds != null) _checkInvalidateBounds(bounds);
     await _inOrder(
       [_sourceKey(sourceId)],
       () => _api.sourceInvalidateCustomGeometry(
@@ -1019,6 +1041,20 @@ class _MapLibreNativePlatform extends MapLibrePlatform
     );
   }
 
+  static void _checkInvalidateBounds(LatLngBounds bounds) {
+    final LatLngBounds(:southwest, :northeast) = bounds;
+    if (southwest.latitude > northeast.latitude) {
+      throw ArgumentError.value(bounds, 'bounds', 'south is above north');
+    }
+    if (southwest.longitude > northeast.longitude) {
+      throw ArgumentError.value(
+        bounds,
+        'bounds',
+        'west is east of east; split bounds that cross the antimeridian',
+      );
+    }
+  }
+
   @override
   Future<void> setPrefetchZoomDelta(int delta) async {
     RangeError.checkNotNegative(delta, 'delta');
@@ -1032,11 +1068,18 @@ class _MapLibreNativePlatform extends MapLibrePlatform
     int x,
     int y,
   ) async {
+    await _addsInFlight[sourceId]?.then<void>((_) {}, onError: (_) {});
     final source = _customGeometrySources[sourceId];
     if (source == null) return null;
     // A failure goes back to native, which draws the tile empty and reports
-    // it through customGeometrySourceOnTileError.
-    return source.answer(CustomGeometryTile(z, x, y));
+    // it through customGeometrySourceOnTileError. The generated Kotlin and
+    // Swift read an error's message as text and its details as text or
+    // null: anything else crashes iOS and leaves Android to its timeout.
+    try {
+      return await source.answer(CustomGeometryTile(z, x, y));
+    } on PlatformException catch (e) {
+      throw PlatformException(code: e.code, message: e.message ?? e.code);
+    }
   }
 
   @override

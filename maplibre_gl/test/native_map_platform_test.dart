@@ -3382,6 +3382,89 @@ void main() {
       expect(await askTile('shapes', 0, 0, 0), [null]);
     });
 
+    test(
+      'a duplicate add in flight leaves the tiles to the first answerer',
+      () async {
+        final a = Uint8List.fromList([...bytes]);
+        final b = Uint8List.fromList([...bytes, 0xBB]);
+        await platform.addCustomGeometrySource(
+          'shapes',
+          (_) async => a,
+          options: CustomGeometrySourceOptions(),
+        );
+        final rejected = Completer<void>();
+        api.onAdd = () => rejected.future;
+        api.errors['sourceAddCustomGeometry'] = PlatformException(
+          code: 'SOURCE_ALREADY_EXISTS',
+        );
+        final duplicate = platform.addCustomGeometrySource(
+          'shapes',
+          (_) async => b,
+          options: CustomGeometrySourceOptions(),
+        );
+        final duplicateFailed = expectLater(
+          duplicate,
+          throwsA(isA<PlatformException>()),
+        );
+        await pumpEventQueue();
+
+        // The request waits until native says which source is on the map.
+        final reply = askTile('shapes', 0, 0, 0);
+        await pumpEventQueue();
+        rejected.complete();
+        await duplicateFailed;
+
+        expect(await reply, [a]);
+      },
+    );
+
+    test('an add that replaces a dropped source takes its tiles', () async {
+      // As after a style change: native no longer has the source, so the
+      // add of the same id succeeds and its answerer takes the tiles.
+      final a = Uint8List.fromList([...bytes]);
+      final b = Uint8List.fromList([...bytes, 0xBB]);
+      await platform.addCustomGeometrySource(
+        'shapes',
+        (_) async => a,
+        options: CustomGeometrySourceOptions(),
+      );
+      final answered = Completer<void>();
+      api.onAdd = () => answered.future;
+      final again = platform.addCustomGeometrySource(
+        'shapes',
+        (_) async => b,
+        options: CustomGeometrySourceOptions(),
+      );
+      await pumpEventQueue();
+
+      final reply = askTile('shapes', 0, 0, 0);
+      await pumpEventQueue();
+      answered.complete();
+      await again;
+
+      expect(await reply, [b]);
+    });
+
+    test('an answer failing with any PlatformException goes back with a '
+        'text message and no details', () async {
+      // The generated Kotlin and Swift read the message as a String and the
+      // details as a String or null; anything else crashes iOS and leaves
+      // Android's request to its timeout.
+      await platform.addCustomGeometrySource(
+        'shapes',
+        (_) async =>
+            throw PlatformException(code: 'DB_CLOSED', details: {'n': 1}),
+        options: CustomGeometrySourceOptions(),
+      );
+
+      final reply = await askTile('shapes', 0, 0, 0);
+
+      expect(reply, hasLength(3));
+      expect(reply[0], 'DB_CLOSED');
+      expect(reply[1], isA<String>());
+      expect(reply[2], isNull);
+    });
+
     test('a null answer goes back as null', () async {
       await platform.addCustomGeometrySource(
         'shapes',
@@ -3537,6 +3620,25 @@ void main() {
       );
     });
 
+    test('invalidate refuses bounds across the antimeridian', () async {
+      // LatLngBounds asserts south <= north itself, so only the longitudes
+      // can be inverted here.
+      await expectLater(
+        platform.invalidateCustomGeometrySource(
+          'shapes',
+          bounds: LatLngBounds(
+            southwest: const LatLng(0, 179),
+            northeast: const LatLng(1, -179),
+          ),
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        api.calls.where((c) => c.first == 'sourceInvalidateCustomGeometry'),
+        isEmpty,
+      );
+    });
+
     test('invalidate sends the bounds, or null for every tile', () async {
       await platform.invalidateCustomGeometrySource(
         'shapes',
@@ -3610,6 +3712,20 @@ void main() {
       expect(
         () => CustomGeometrySourceOptions(replyTimeout: Duration.zero),
         throwsArgumentError,
+      );
+      expect(
+        () => CustomGeometrySourceOptions(
+          replyTimeout:
+              CustomGeometrySourceOptions.maxReplyTimeout +
+              const Duration(milliseconds: 1),
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        CustomGeometrySourceOptions(
+          replyTimeout: CustomGeometrySourceOptions.maxReplyTimeout,
+        ).replyTimeout,
+        CustomGeometrySourceOptions.maxReplyTimeout,
       );
     });
   });

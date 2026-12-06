@@ -93,8 +93,12 @@ class CustomGeometrySourceOptions {
     if (prefetchZoomDelta case final delta? when delta < 0 || delta > 255) {
       throw RangeError.range(delta, 0, 255, 'prefetchZoomDelta');
     }
-    if (replyTimeout <= Duration.zero) {
-      throw ArgumentError.value(replyTimeout, 'replyTimeout', 'must be > 0');
+    if (replyTimeout <= Duration.zero || replyTimeout > maxReplyTimeout) {
+      throw ArgumentError.value(
+        replyTimeout,
+        'replyTimeout',
+        'must be > 0 and at most $maxReplyTimeout',
+      );
     }
   }
 
@@ -124,7 +128,12 @@ class CustomGeometrySourceOptions {
   /// [MapLibrePlatform.setPrefetchZoomDelta].
   final int? prefetchZoomDelta;
 
-  /// How long a tile request waits for the answer. A MapLibre worker thread
-  /// waits that long at most; a later answer is dropped.
+  /// How long a tile request waits for the answer, at most
+  /// [maxReplyTimeout]. A MapLibre worker thread waits that long at most; a
+  /// later answer is dropped.
   final Duration replyTimeout;
+
+  /// The longest [replyTimeout]: a longer wait would hold MapLibre's few
+  /// worker threads, and with them every other tile of the source.
+  static const maxReplyTimeout = Duration(seconds: 60);
 }

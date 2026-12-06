@@ -670,9 +670,15 @@ final class MapLibreMapController
 
   @Override
   public void setStyleString(@NonNull String styleString) {
+    styleString = styleString.trim();
+    // An empty string sets no style, so the map and everything kept for its
+    // style stay as they are.
+    if (styleString.isEmpty()) {
+      Log.e(TAG, "setStyleString - string empty");
+      return;
+    }
     // clear old layer id from the location Component
     clearLocationComponentLayer();
-    styleString = styleString.trim();
 
     // Prevent race conditions: invalidate current style reference & interactive layers
     // Old Style instances become invalid immediately after setStyle is called.
@@ -682,18 +688,13 @@ final class MapLibreMapController
     }
     // The data of the old style's sources must not come back through setGeoJsonFeature.
     addedFeaturesByLayer.clear();
-    // The old style's custom geometry sources go with it, when a new style
-    // is set; an empty string sets none and leaves them on the map.
-    if (styleString != null && !styleString.isEmpty()) {
-      customGeometrySources.styleDropped();
-    }
+    // The old style's custom geometry sources go with it.
+    customGeometrySources.styleDropped();
     imageSourceCoordinates.clear();
     layerFilters.clear();
 
     // Check if json, url, absolute path or asset path:
-    if (styleString == null || styleString.isEmpty()) {
-      Log.e(TAG, "setStyleString - string empty or null");
-    } else if (styleString.startsWith("{") || styleString.startsWith("[")) {
+    if (styleString.startsWith("{") || styleString.startsWith("[")) {
       mapLibreMap.setStyle(new Style.Builder().fromJson(styleString), onStyleLoadedCallback);
     } else if (styleString.startsWith("/")) {
       // Absolute path

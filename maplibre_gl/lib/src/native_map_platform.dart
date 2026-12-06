@@ -74,6 +74,7 @@ class _MapLibreNativePlatform extends MapLibrePlatform
       MapLibreMapFlutterApi.setUp(null, messageChannelSuffix: '$id');
     }
     _customGeometrySources.clear();
+    _addsInFlight.clear();
     super.dispose();
   }
 

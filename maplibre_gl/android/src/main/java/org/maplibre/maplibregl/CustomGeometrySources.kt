@@ -2,6 +2,7 @@ package org.maplibre.maplibregl
 
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import io.flutter.plugin.common.MethodChannel
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.Style
@@ -18,7 +19,10 @@ import org.maplibre.geojson.FeatureCollection
  * An add made without a loaded style waits for the next style load. A source
  * leaves this registry when it is removed, when the style that holds it is
  * replaced and when the map is torn down; its waiting requests then end at
- * once with an empty tile.
+ * once with an empty tile, and its worker threads are drained before MapLibre
+ * frees the native source (see [CustomGeometryWorkers]). Every caller that
+ * replaces the style or destroys the map view calls [styleDropped] or
+ * [tornDown] first.
  */
 internal class CustomGeometrySources(private val flutterApi: MapLibreMapFlutterApi) {
 
@@ -58,10 +62,15 @@ internal class CustomGeometrySources(private val flutterApi: MapLibreMapFlutterA
         }
     }
 
-    /** The style that held the sources is gone (replaced, or the map view destroyed). */
+    /**
+     * The style that holds the sources is about to go (replaced, or the map view
+     * destroyed). Called before MapLibre frees the sources: their workers are
+     * drained here.
+     */
     fun styleDropped() {
-        for (entry in onMap.values) entry.tiles.close()
+        val entries = onMap.values.toList()
         onMap.clear()
+        for (entry in entries) drain(entry)
     }
 
     /** The map is torn down: every source goes, and every queued add answers [code]. */
@@ -82,9 +91,12 @@ internal class CustomGeometrySources(private val flutterApi: MapLibreMapFlutterA
         return true
     }
 
-    /** The style removed the source [sourceId]. */
+    /**
+     * The style removed the source [sourceId]. The native source outlives the
+     * removal, so draining after it is in time.
+     */
     fun removed(sourceId: String) {
-        onMap.remove(sourceId)?.tiles?.close()
+        onMap.remove(sourceId)?.let { drain(it) }
     }
 
     fun invalidate(sourceId: String, bounds: PgLatLngBounds?, result: MethodChannel.Result) {
@@ -147,7 +159,25 @@ internal class CustomGeometrySources(private val flutterApi: MapLibreMapFlutterA
         val source = CustomGeometrySource(sourceId, sourceOptions, provider)
         options.prefetchZoomDelta?.let { source.prefetchZoomDelta = it.toInt() }
         style.addSource(source)
+        val pool = CustomGeometryWorkers.of(source)
+        if (pool == null) {
+            Log.e(TAG, "Cannot reach the worker threads of '$sourceId'; replacing the style may crash the app.")
+        } else {
+            CustomGeometryWorkers.guard(pool)
+        }
         onMap[sourceId] = OnMap(source, tiles)
+    }
+
+    /** Ends [entry]'s requests and waits for its worker threads. */
+    private fun drain(entry: OnMap) {
+        val pool = CustomGeometryWorkers.of(entry.source)
+        if (pool == null) {
+            entry.tiles.close()
+            return
+        }
+        if (!CustomGeometryWorkers.drain(pool, wake = entry.tiles::close)) {
+            Log.e(TAG, "The worker threads of a custom geometry source did not stop in time.")
+        }
     }
 
     private fun alreadyExists(sourceId: String, result: MethodChannel.Result) =
@@ -160,6 +190,8 @@ internal class CustomGeometrySources(private val flutterApi: MapLibreMapFlutterA
     }
 
     private companion object {
+        const val TAG = "CustomGeometrySources"
+
         /** Every tile: the latitudes of Web Mercator's square, every longitude. */
         val WORLD: LatLngBounds = LatLngBounds.from(85.05112878, 180.0, -85.05112878, -180.0)
     }

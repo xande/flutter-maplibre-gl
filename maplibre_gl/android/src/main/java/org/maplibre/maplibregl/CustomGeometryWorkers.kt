@@ -18,7 +18,8 @@ import java.util.concurrent.TimeUnit
  * waits for them; and [guard] makes the pool drop work it can no longer run.
  *
  * MapLibre fixes this itself in maplibre-native pull request 5134; once a
- * release has it, this object goes.
+ * release has it, this object goes. Checked against MapLibre Android 13.8.0,
+ * whose source is the same here as 13.7.1's.
  */
 internal object CustomGeometryWorkers {
 

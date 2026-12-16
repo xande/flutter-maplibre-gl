@@ -510,6 +510,16 @@ class MapLibreMapController extends ChangeNotifier {
   Future<void> setSymbolPlacementTransitionsEnabled(bool enabled) =>
       _updateMapOptions({'symbolPlacementTransitionsEnabled': enabled});
 
+  /// Sets the zooms the camera may take now, without a widget rebuild: the
+  /// same limit as [MapLibreMap.minMaxZoomPreference], which gestures and
+  /// camera moves stop at.
+  ///
+  /// On Android a limit set after the map was built is lost when the native
+  /// map is recreated, as after an activity recreation; call this again from
+  /// `onStyleLoadedCallback` to keep it.
+  Future<void> setMinMaxZoomPreference(MinMaxZoomPreference preference) =>
+      _updateMapOptions({'minMaxZoomPreference': preference.toJson()});
+
   /// Triggers a resize event for the map on web (ignored on Android or iOS).
   ///
   /// Checks first if a resize is required or if it looks like it is already correctly resized.

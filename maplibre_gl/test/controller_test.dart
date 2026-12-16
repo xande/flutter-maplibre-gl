@@ -41,6 +41,20 @@ void main() {
     );
   });
 
+  group('Zoom range', () {
+    test('setMinMaxZoomPreference sends the option as an update', () async {
+      await controller.setMinMaxZoomPreference(
+        const MinMaxZoomPreference(null, 14),
+      );
+
+      final calls = platform.callsFor('updateMapOptions');
+      expect(calls.length, 1);
+      expect(calls.first.positionalArgs.first, {
+        'minMaxZoomPreference': [null, 14],
+      });
+    });
+  });
+
   group('Camera delegation', () {
     test('animateCamera delegates to platform', () async {
       final update = CameraUpdate.newLatLng(const LatLng(10, 20));

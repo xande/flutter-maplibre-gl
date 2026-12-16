@@ -6,6 +6,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 ## Unreleased
 
 ### Added
+* `setMinMaxZoomPreference` sets the camera's zoom limit without a widget rebuild. On Android, call it again from `onStyleLoadedCallback`: a limit set after the map was built is lost when the native map is recreated.
 * **Android, iOS**: `addCustomGeometrySource` adds a source whose tiles the app answers from Dart, one tile at a time, packed in the binary format of [`doc/custom-geometry-reply.md`](maplibre_gl/doc/custom-geometry-reply.md). Each tile request waits for its answer for a set time at most; a late, failed or malformed answer gives an empty tile and an `onTileError` call. `invalidateCustomGeometrySource` asks for tiles again, and `setPrefetchZoomDelta` sets how many zoom levels below the view the map also loads.
 
 ## [0.28.0](https://github.com/maplibre/flutter-maplibre-gl/compare/v0.27.1...v0.28.0)

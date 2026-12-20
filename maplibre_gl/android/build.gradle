@@ -16,6 +16,16 @@ buildscript {
 
 rootProject.allprojects {
     repositories {
+        ivy {
+            name = 'openflightMapLibre'
+            url = uri('https://github.com/xande/maplibre-native/releases/download')
+            patternLayout {
+                artifact 'android-v[revision]/[artifact]-[revision].[ext]'
+                ivy 'android-v[revision]/ivy-[revision].xml'
+            }
+            metadataSources { gradleMetadata() }
+            content { includeModule 'org.openflight.maplibre', 'android-sdk-opengl' }
+        }
         google()
         mavenCentral()
     }
@@ -85,14 +95,13 @@ android {
         exclude group: 'org.maplibre.gl', module: 'android-sdk'
     }
     dependencies {
-        // One literal line per artifact, so that Dependabot and scripts/lib/generate.dart can
-        // read the version. Keep the three versions equal.
+        // OpenFlight pins the reporting fix for OpenGL; alternate backends retain upstream builds.
         if (mapLibreRenderer == 'vulkan') {
             implementation 'org.maplibre.gl:android-sdk-vulkan:13.8.0'
         } else if (mapLibreRenderer == 'auto') {
             implementation 'org.maplibre.gl:android-sdk-vulkan-opengl:13.8.0'
         } else {
-            implementation 'org.maplibre.gl:android-sdk-opengl:13.8.0'
+            implementation 'org.openflight.maplibre:android-sdk-opengl:13.8.0-of719.1'
         }
         implementation 'com.squareup.okhttp3:okhttp:5.4.0'
         // Google Play Services location gives high accuracy the fused provider. FOSS builds, such

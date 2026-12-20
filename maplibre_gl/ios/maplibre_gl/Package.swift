@@ -11,17 +11,17 @@ let package = Package(
     products: [
         .library(name: "maplibre-gl", targets: ["maplibre_gl"])
     ],
-    dependencies: [
-        // When updating the dependency version,
-        // make sure to also update the version in maplibre_gl.podspec.
-        .package(url: "https://github.com/maplibre/maplibre-gl-native-distribution.git", exact: "7.0.0"),
-    ],
     targets: [
+        .binaryTarget(
+            name: "MapLibre",
+            url: "https://github.com/xande/maplibre-native/releases/download/ios-v7.0.0-of719.1/MapLibre.dynamic.xcframework.zip",
+            checksum: "1a255be54ef8b96fe27b05b2ae292af4078eda5d63c1f7ca5a0ac9f669794f03"
+        ),
         .target(
             name: "maplibre_gl",
             dependencies: [
                 "maplibre_gl_objc",
-                .product(name: "MapLibre", package: "maplibre-gl-native-distribution")
+                "MapLibre"
             ]
         ),
         // Catches the Objective-C exceptions MapLibre raises, which Swift cannot.

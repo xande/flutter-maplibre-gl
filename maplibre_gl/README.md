@@ -1,3 +1,26 @@
+## OpenFlight native reporting candidate
+
+This branch forwards native map resource failures. Its default Android OpenGL and iOS
+SwiftPM dependencies use OpenFlight prereleases of MapLibre Native:
+
+- [Android 13.8.0 candidate 1](https://github.com/xande/maplibre-native/releases/tag/android-v13.8.0-of719.1), source `c691e31c2090fc48495c96f4261449519d507a44`, all four ABIs.
+- [iOS 7.0.0 candidate 1](https://github.com/xande/maplibre-native/releases/tag/ios-v7.0.0-of719.1), source `f4a8ade6e75a124f0785ab63d6c7bea0964ab9e5`, device and simulator.
+
+Release assets include checksums, source identity, licences and validation limits.
+SwiftPM verifies its binary checksum. Android resolves the accompanying Gradle module metadata,
+including upstream API/runtime variants and transitive dependencies. Vulkan and auto backends still use upstream
+SDKs and do not include the continuous resource-error fix.
+
+The OpenFlight app uses SwiftPM. CocoaPods consumers must explicitly provide the matching
+spec in their Podfile before installing the Flutter plugin:
+
+```ruby
+pod 'MapLibre', :podspec => '/path/to/this/checkout/maplibre_gl/ios/MapLibre.podspec.json'
+```
+
+That spec downloads the same checksum-pinned framework; it does not use a locally built SDK.
+These are validation prereleases, not upstream releases or full OpenFlight acceptance.
+
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://maplibre.org/img/maplibre-logos/maplibre-logo-for-dark-bg.svg">

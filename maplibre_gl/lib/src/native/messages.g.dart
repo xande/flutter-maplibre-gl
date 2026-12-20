@@ -5152,6 +5152,8 @@ abstract class MapLibreMapFlutterApi {
   /// The map finished rendering and has nothing left to load or animate.
   Future<void> mapOnIdle();
 
+  Future<void> mapOnLoadError(String message);
+
   /// The user location changed, with the compass [heading] on iOS.
   Future<void> mapOnUserLocationUpdated(
     PgUserLocation userLocation,
@@ -5440,6 +5442,31 @@ abstract class MapLibreMapFlutterApi {
         pigeonVar_channel.setMessageHandler((Object? message) async {
           try {
             await api.mapOnIdle();
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.maplibre_gl.MapLibreMapFlutterApi.mapOnLoadError$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String arg_message = args[0]! as String;
+          try {
+            await api.mapOnLoadError(arg_message);
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

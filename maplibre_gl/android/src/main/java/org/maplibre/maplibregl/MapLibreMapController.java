@@ -235,6 +235,7 @@ final class MapLibreMapController
   private static final String LOCATION_COMPONENT_LAYER_PREFIX = "mapbox-location-";
   private LocationEngineFactory myLocationEngineFactory = new LocationEngineFactory();
   private boolean disposed = false;
+  private boolean resourceLoadFailed = false;
   private boolean dragEnabled = true;
   private boolean featureTapsTriggersMapClick = false;
   // Whether MapLibre fades symbols as it places them. A style holds its own
@@ -664,6 +665,11 @@ final class MapLibreMapController
         });
 
     mapView.addOnDidBecomeIdleListener(this);
+    mapView.addOnDidFailLoadingMapListener(error -> {
+      if (disposed) return;
+      resourceLoadFailed = true;
+      flutterApi.mapOnLoadError(error, PigeonReplies.IGNORE);
+    });
 
     setStyleString(styleStringInitial);
   }
@@ -677,6 +683,7 @@ final class MapLibreMapController
       Log.e(TAG, "setStyleString - string empty");
       return;
     }
+    resourceLoadFailed = false;
     // clear old layer id from the location Component
     clearLocationComponentLayer();
 
@@ -4282,6 +4289,7 @@ final class MapLibreMapController
 
   @Override
   public void onDidBecomeIdle() {
+    if (resourceLoadFailed) return;
     flutterApi.mapOnIdle(PigeonReplies.IGNORE);
   }
 

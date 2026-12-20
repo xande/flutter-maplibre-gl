@@ -126,6 +126,7 @@ class MapLibreMap extends StatefulWidget {
     this.onCameraMove,
     this.onCameraIdle,
     this.onMapIdle,
+    this.onMapLoadError,
     this.annotationOrder = const [
       AnnotationType.line,
       AnnotationType.symbol,
@@ -489,6 +490,9 @@ class MapLibreMap extends StatefulWidget {
   /// * All fade/transition animations have completed
   final OnMapIdleCallback? onMapIdle;
 
+  /// A native resource failed. Idle is withheld until a new style is loaded.
+  final void Function(String message)? onMapLoadError;
+
   /// `true` draws Android maps into a `TextureView`, except maps that set
   /// [androidView]. Despite its name, it never selected Hybrid Composition.
   @Deprecated(
@@ -689,6 +693,7 @@ class _MapLibreMapState extends State<MapLibreMap> {
       onCameraMove: widget.onCameraMove,
       onCameraIdle: widget.onCameraIdle,
       onMapIdle: widget.onMapIdle,
+      onMapLoadError: widget.onMapLoadError,
       annotationOrder: widget.annotationOrder,
       annotationConsumeTapEvents: widget.annotationConsumeTapEvents,
     );

@@ -139,6 +139,7 @@ class MapLibreMapController extends ChangeNotifier {
     this.onCameraTrackingDismissed,
     this.onCameraTrackingChanged,
     this.onMapIdle,
+    this.onMapLoadError,
     this.onUserLocationUpdated,
     this.onCameraIdle,
     this.onCameraMoveStarted,
@@ -346,6 +347,9 @@ class MapLibreMapController extends ChangeNotifier {
       onCameraTrackingDismissed?.call();
     });
 
+    _maplibrePlatform.onMapLoadErrorPlatform.add((message) {
+      onMapLoadError?.call(message);
+    });
     _maplibrePlatform.onMapIdlePlatform.add((_) {
       onMapIdle?.call();
     });
@@ -392,6 +396,9 @@ class MapLibreMapController extends ChangeNotifier {
   final OnCameraIdleCallback? onCameraIdle;
 
   final OnMapIdleCallback? onMapIdle;
+
+  /// A native resource failed. Idle is withheld until a new style is loaded.
+  final void Function(String message)? onMapLoadError;
 
   /// Callbacks to receive tap events for symbols placed on this map.
   final ArgumentCallbacks<Symbol> onSymbolTapped = ArgumentCallbacks<Symbol>();

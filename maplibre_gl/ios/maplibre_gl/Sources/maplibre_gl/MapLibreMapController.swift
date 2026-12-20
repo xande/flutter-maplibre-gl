@@ -3567,7 +3567,15 @@ class MapLibreMapController: NSObject, FlutterPlatformView, MLNMapViewDelegate, 
         }
     }
 
+    private var resourceLoadFailed = false
+
+    func mapViewDidFailLoadingMap(_: MLNMapView, withError error: Error) {
+        resourceLoadFailed = true
+        flutterApi?.mapOnLoadError(message: error.localizedDescription) { _ in }
+    }
+
     func mapViewDidBecomeIdle(_: MLNMapView) {
+        guard !resourceLoadFailed else { return }
         flutterApi?.mapOnIdle { _ in }
     }
 
@@ -4310,6 +4318,7 @@ class MapLibreMapController: NSObject, FlutterPlatformView, MLNMapViewDelegate, 
     }
 
     func setStyleString(styleString: String) {
+        resourceLoadFailed = false
         interactiveFeatureLayerIds.removeAll()
         addedShapesByLayer.removeAll()
         layerChanges.removeAll()

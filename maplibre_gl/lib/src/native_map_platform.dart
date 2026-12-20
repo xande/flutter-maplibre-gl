@@ -371,6 +371,11 @@ class _MapLibreNativePlatform extends MapLibrePlatform
   }
 
   @override
+  Future<void> mapOnLoadError(String message) async {
+    onMapLoadErrorPlatform(message);
+  }
+
+  @override
   Future<void> mapOnIdle() async {
     onMapIdlePlatform(null);
   }

@@ -1370,6 +1370,9 @@ abstract class MapLibreMapFlutterApi {
   @asyncCallback
   void mapOnIdle();
 
+  @asyncCallback
+  void mapOnLoadError(String message);
+
   /// The user location changed, with the compass [heading] on iOS.
   @asyncCallback
   void mapOnUserLocationUpdated(

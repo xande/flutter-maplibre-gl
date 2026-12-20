@@ -80,6 +80,7 @@ abstract class MapLibrePlatform {
   final onCameraTrackingDismissedPlatform = ArgumentCallbacks<void>();
 
   final onMapIdlePlatform = ArgumentCallbacks<void>();
+  final onMapLoadErrorPlatform = ArgumentCallbacks<String>();
 
   final onUserLocationUpdatedPlatform = ArgumentCallbacks<UserLocation>();
 
@@ -594,6 +595,7 @@ abstract class MapLibrePlatform {
     onCameraTrackingChangedPlatform.clear();
     onCameraTrackingDismissedPlatform.clear();
     onMapIdlePlatform.clear();
+    onMapLoadErrorPlatform.clear();
     onUserLocationUpdatedPlatform.clear();
   }
 }

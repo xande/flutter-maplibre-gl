@@ -4642,6 +4642,7 @@ protocol MapLibreMapFlutterApiProtocol {
   func mapOnCameraTrackingDismissed(completion: @escaping (Result<Void, PigeonError>) -> Void)
   /// The map finished rendering and has nothing left to load or animate.
   func mapOnIdle(completion: @escaping (Result<Void, PigeonError>) -> Void)
+  func mapOnLoadError(message messageArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void)
   /// The user location changed, with the compass [heading] on iOS.
   func mapOnUserLocationUpdated(userLocation userLocationArg: PgUserLocation, heading headingArg: PgUserHeading?, completion: @escaping (Result<Void, PigeonError>) -> Void)
   /// The packed features of tile [z]/[x]/[y] of the custom geometry source
@@ -4860,6 +4861,24 @@ class MapLibreMapFlutterApi: MapLibreMapFlutterApiProtocol {
     let channelName: String = "dev.flutter.pigeon.maplibre_gl.MapLibreMapFlutterApi.mapOnIdle\(messageChannelSuffix)"
     let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
     channel.sendMessage(nil) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  func mapOnLoadError(message messageArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.maplibre_gl.MapLibreMapFlutterApi.mapOnLoadError\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([messageArg] as [Any?]) { response in
       guard let listResponse = response as? [Any?] else {
         completion(.failure(createConnectionError(withChannelName: channelName)))
         return

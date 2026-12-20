@@ -5223,6 +5223,23 @@ class MapLibreMapFlutterApi(private val binaryMessenger: BinaryMessenger, privat
       } 
     }
   }
+  fun mapOnLoadError(messageArg: String, callback: (Result<Unit>) -> Unit)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    val channelName = "dev.flutter.pigeon.maplibre_gl.MapLibreMapFlutterApi.mapOnLoadError$separatedMessageChannelSuffix"
+    val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+    channel.send(listOf(messageArg)) {
+      if (it is List<*>) {
+        if (it.size > 1) {
+          callback(Result.failure(PigeonError(it[0] as String, it[1] as String, it[2] as String?)))
+        } else {
+          callback(Result.success(Unit))
+        }
+      } else {
+        callback(Result.failure(MessagesPigeonUtils.createConnectionError(channelName)))
+      } 
+    }
+  }
   /** The user location changed, with the compass [heading] on iOS. */
   fun mapOnUserLocationUpdated(userLocationArg: PgUserLocation, headingArg: PgUserHeading?, callback: (Result<Unit>) -> Unit)
 {
